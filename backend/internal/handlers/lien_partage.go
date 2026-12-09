@@ -14,6 +14,7 @@ import (
 
 	"fiyen-backend/internal/middleware"
 	"fiyen-backend/internal/models"
+	"fiyen-backend/internal/paiements"
 )
 
 // Lien de reçu partageable par WhatsApp.
@@ -234,7 +235,8 @@ var libellesEtapes = map[string]string{
 	EvtJournalAnnulee:   "Annulée",
 	EvtJournalEchec:     "Livraison non aboutie",
 	// Public sans le motif ni le livreur : seulement le fait qu'il a changé.
-	EvtJournalLivreurRetire: "Livreur remplacé",
+	EvtJournalLivreurRetire:          "Livreur remplacé",
+	paiements.EvtJournalPaiementRecu: "Paiement reçu",
 }
 
 type recuPartageVue struct {

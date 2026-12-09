@@ -135,6 +135,27 @@ export interface Facturation {
   devise: string;
 }
 
+/** Dernière tentative de paiement mobile money d'une course (lecture seule côté compagnie). */
+export interface PaiementCourse {
+  reference: string;
+  statut: 'en_attente' | 'reussi' | 'echoue' | 'expire' | 'anomalie';
+  montant: number;
+  devise: string;
+  operateur?: string;
+  reference_operateur?: string;
+  motif?: string;
+  cree_le: string;
+  issue_le?: string;
+}
+
+export interface EtatPaiement {
+  possible: boolean;
+  raison?: string;
+  montant?: number;
+  devise: string;
+  dernier?: PaiementCourse;
+}
+
 export interface Recu {
   numero: string;
   statut: StatutCourse;

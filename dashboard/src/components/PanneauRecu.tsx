@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, ApiError, urlMediaPreuve } from '../api/client';
-import type { Facturation, Preuve, Recu } from '../api/types';
+import type { EtatPaiement, Facturation, PaiementCourse, Preuve, Recu } from '../api/types';
 import type { Trajet } from './CarteTrajet';
 
 // Chargée à la demande : Leaflet pèse ~45 Ko compressés, inutiles tant
@@ -20,6 +20,15 @@ const CarteTrajet = lazy(() => import('./CarteTrajet').then((m) => ({ default: m
  * pas.
  */
 
+// Le libellé porte l'état en toutes lettres : la couleur ne fait que le doubler.
+const LIBELLES_PAIEMENT: Record<PaiementCourse['statut'], string> = {
+  en_attente: 'Paiement en cours',
+  reussi: 'Payée',
+  echoue: 'Paiement échoué',
+  expire: 'Paiement abandonné',
+  anomalie: 'Anomalie à vérifier',
+};
+
 const ETAPES: Record<string, string> = {
   creee: 'Course créée',
   assignee: 'Livreur assigné',
@@ -29,6 +38,7 @@ const ETAPES: Record<string, string> = {
   annulee: 'Annulée',
   echec_livraison: 'Échec de livraison',
   livreur_retire: 'Livreur retiré',
+  paiement_recu: 'Paiement reçu',
   poids_corrige: 'Poids corrigé à la pesée',
 };
 
@@ -66,6 +76,16 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
       .get<Recu>(`/api/courses/${courseId}/recu`)
       .then(setRecu)
       .catch((err) => setErreur(err instanceof ApiError ? err.message : 'Lecture impossible'));
+  }, [courseId, version]);
+
+  // Lu à part et sans bruit : un paiement illisible ne doit pas empêcher
+  // d'ouvrir le reçu.
+  const [paiement, setPaiement] = useState<PaiementCourse | null>(null);
+  useEffect(() => {
+    api
+      .get<EtatPaiement>(`/api/courses/${courseId}/paiement`)
+      .then((e) => setPaiement(e.dernier ?? null))
+      .catch(() => setPaiement(null));
   }, [courseId, version]);
 
   async function basculerTrajet() {
@@ -190,6 +210,21 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
             )}
 
             {recu.preuve && <BlocPreuve courseId={courseId} preuve={recu.preuve} />}
+
+            {paiement && (
+              <section className="recu-bloc">
+                <p className="surtitre">Paiement mobile money</p>
+                <p className={`recu-paiement ${paiement.statut}`}>
+                  <strong>{LIBELLES_PAIEMENT[paiement.statut]}</strong>
+                  {' · '}
+                  {paiement.montant.toLocaleString('fr-FR')} {paiement.devise === 'XOF' ? 'F CFA' : paiement.devise}
+                  {paiement.operateur && <> · {paiement.operateur}</>}
+                  {paiement.reference_operateur && <> · réf. opérateur {paiement.reference_operateur}</>}
+                </p>
+                {paiement.motif && <p className="attenue">{paiement.motif}</p>}
+                <p className="attenue">Référence Fiyen : {paiement.reference}</p>
+              </section>
+            )}
 
             <section className="recu-bloc">
               <p className="surtitre">Déroulé</p>

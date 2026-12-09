@@ -38,7 +38,7 @@ Le barème précis n'est pas encore fixé — ne pas coder de valeurs en dur. Ta
 
 Statuts de course : `en_attente → assignee → recuperee → en_route → livree`, plus deux clôtures sans livraison — `annulee` (jusqu'à `recuperee`) et `echec_livraison` (depuis `recuperee` ou `en_route`). Les transitions invalides sont rejetées côté backend (`internal/models.TransitionValide`), et **qui** peut demander laquelle est fixé par `TransitionPourRole` — voir « Cycle de vie d'une course ».
 
-Hors périmètre V1 (Phase 2+) : paiement intégré (mobile money), attribution automatique intelligente, notation, API publique.
+Hors périmètre V1 (Phase 2+) : attribution automatique intelligente, notation, API publique. Le **paiement mobile money** a été remonté en V1 (décision du 09/12 : pas de cash) — voir « Paiement mobile money » ; le modèle et la sécurité sont faits, aucun agrégateur n'est encore branché.
 
 ## Stack technique
 
@@ -119,6 +119,7 @@ Le schéma vit dans `backend/migrations/*.sql`, appliqué par `go run ./cmd/migr
 | V2 — traçabilité | `evenements_course`, `traces_positions` |
 | V2 — preuve | `preuves_livraison` |
 | V2 — lien partagé | `liens_partages_recu` |
+| V1 — paiement | `paiements` |
 
 > **`clients` a été renommé `destinataires`** (migration `0006`), et le rôle
 > `client` est devenu `destinataire`. En V1 le mot était sans ambiguïté ;
@@ -322,6 +323,63 @@ avant le correctif.
 Tests : 8 tests Go (`cycle_de_vie_test.go`) + `recu_journal_test.go` + deux
 tests de table dans `models`. Mutation vérifiée : retirer la libération du
 livreur à la réassignation fait tomber le test correspondant.
+
+## Paiement mobile money
+
+`internal/paiements` + `handlers/paiement.go`, table `paiements` (0018). Le
+commanditaire (partenaire, collaborateur, particulier) paie depuis l'écran de
+sa commande ; la compagnie lit l'état dans le reçu.
+
+| Route | Qui |
+| --- | --- |
+| `GET` / `POST /api/commandes/:id/paiement` | partenaire, collaborateur — lire, ouvrir la page de paiement |
+| `GET /api/courses/:id/paiement` | compagnie — lecture seule, sans l'adresse de la page |
+| `POST /api/public/paiements/notification` | l'agrégateur — publique, déclarée avant le groupe `/api` |
+
+**Règle centrale : une notification n'est jamais une preuve.** Sa signature
+est vérifiée (HMAC-SHA256 en temps constant, `SignatureHMACValide`), puis
+l'agrégateur est **consulté avec nos identifiants** ; seule cette réponse
+change l'état. Une notification forgée ne marque donc rien « payé », et une
+notification perdue est rattrapée par `RapprocherPeriodiquement` (toutes les
+`PAIEMENT_RAPPROCHEMENT_SECONDES`, verrou consultatif comme les purges).
+
+- **Aucun agrégateur n'est branché.** `PAIEMENT_AGREGATEUR` vide →
+  `NonConfigure`, qui refuse tout explicitement (503) ; le bloc de paiement
+  reste invisible côté partenaire. Une valeur inconnue **empêche le
+  démarrage**. Même doctrine que le PSTN et les SMS : jamais de simulation.
+- Pour en brancher un : implémenter `paiements.Agregateur` (`Initier`,
+  `ReferenceNotifiee`, `Consulter`) et l'ajouter à `choisirAgregateur`
+  dans `main.go`. **Le format de signature se lit dans la documentation de
+  marchand**, pas de mémoire — celle de CinetPay était injoignable au moment
+  d'écrire ce code.
+- **Montant figé sur la course** (`prix_final` sinon `prix_estime`), recopié
+  sur le paiement. Pas de prix → pas de paiement en ligne : inventer un montant
+  serait pire. Course annulée ou en échec → pas de paiement : facturer une
+  course non livrée est une décision de la compagnie.
+- **Une ligne par tentative**, une seule ouverte et une seule réussie par
+  course (index uniques partiels). Deux clics rendent la même page.
+- `anomalie` : encaissé mais pas comme prévu (montant, devise, double
+  paiement). Jamais « réglé » en silence — un humain tranche.
+- `expire` (après `PAIEMENT_EXPIRATION_MINUTES`) n'est **pas** définitif :
+  une confirmation tardive l'emporte, l'argent étant encaissé. Toutes les
+  autres issues sont figées par un trigger, comme le montant et la référence.
+- Référence `FYP` + 20 hex aléatoires, pas le numéro de course : elle circule
+  chez l'agrégateur, et un numéro séquentiel y trahirait le volume d'affaires.
+- Un paiement réussi s'inscrit au journal (`paiement_recu`, auteur nul : c'est
+  le système qui constate).
+- On ne stocke **pas** le corps des notifications : il porte souvent le
+  numéro du payeur en clair.
+
+**Décisions ouvertes** : quel agrégateur (CinetPay couvre Orange Money BF et
+Moov Money BF ; LigdiCash est burkinabè ; PayDunya aussi annoncé) ; **à qui
+va l'argent** — un compte marchand par compagnie (recommandé : Fiyen n'a pas
+à détenir les fonds de ses clients, ce qui relèverait d'un agrément BCEAO) ou
+un compte Fiyen reversé ; paiement par le **destinataire** à la remise
+(l'équivalent du paiement à la livraison), non fait.
+
+Tests : 9 tests d'intégration (`paiement_test.go`, agrégateur factice signant
+en HMAC) + 3 unitaires. Mutations vérifiées : retirer la comparaison des
+montants, ou le refus de signature, fait tomber le test correspondant.
 
 ## Reçu imprimable
 
@@ -669,5 +727,5 @@ lancée avec `JWT_DUREE_MINUTES=1`.
 ## Roadmap
 
 - **Phase 1 (MVP)** : voir le tableau du périmètre — les 5 priorités sont couvertes.
-- **Phase 2** : paiement mobile money, attribution automatique des courses, notation livreurs/clients, voix WebRTC sur le signaling existant, repli PSTN Africa's Talking.
+- **Phase 2** : attribution automatique des courses, notation livreurs/clients, voix WebRTC sur le signaling existant, repli PSTN Africa's Talking.
 - **Phase 3** : multi-compagnies avancé, analytics, API publique.

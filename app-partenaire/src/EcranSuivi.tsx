@@ -12,6 +12,7 @@ import {
   type StatutCourse,
 } from './api';
 import { IconeAlerte, IconeCheck, IconeRetour } from './composants/Icones';
+import { BlocPaiement } from './BlocPaiement';
 
 /**
  * Suivi d'une commande.
@@ -389,6 +390,8 @@ export function EcranSuivi({
           })}
         </ol>
       </section>
+
+      <BlocPaiement commandeId={commande.id} statut={commande.statut} />
 
       <section className="carte apparition">
         <h2>Détail</h2>

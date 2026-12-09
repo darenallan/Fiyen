@@ -79,6 +79,8 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 | `CORS_ORIGINS` | les 4 adresses HTTPS des interfaces, séparées par des virgules, sans `/` final |
 | `URL_PUBLIQUE` | `https://api.<domaine>` (c'est elle qui fabrique les liens de reçu WhatsApp) |
 | `URL_SUIVI` | `https://suivi.<domaine>` (adresse d'app-client : préfixe le lien de suivi en direct envoyé au destinataire) |
+| `PAIEMENT_AGREGATEUR` | vide tant qu'aucun agrégateur n'est branché (le paiement est alors refusé explicitement) ; une valeur inconnue empêche le démarrage |
+| `URL_ESPACE_PARTENAIRE` | `https://partenaires.<domaine>` (où l'agrégateur renvoie le payeur) |
 | `EXPO_ACCESS_TOKEN` | vide tant que la sécurité push n'est pas activée sur Expo |
 | `CLE_TELEPHONE` | **secret des numéros** (`openssl rand -hex 32`), différent de `JWT_SECRET`. Le perdre rend tous les comptes introuvables : le noter dans le gestionnaire de mots de passe, à côté de la sauvegarde de la base. Ne jamais le changer sans plan de migration |
 | `PROXY_DE_CONFIANCE` | `1` : Render ajoute l'adresse du client à `X-Forwarded-For`. Sans ce réglage, le rate limiting compte tous les utilisateurs comme un seul |

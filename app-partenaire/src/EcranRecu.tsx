@@ -31,6 +31,7 @@ const ETAPES: Record<string, string> = {
   annulee: 'Annulée',
   echec_livraison: 'Échec de livraison',
   livreur_retire: 'Livreur remplacé',
+  paiement_recu: 'Paiement reçu',
   poids_corrige: 'Poids corrigé à la pesée',
 };
 

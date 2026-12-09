@@ -19,6 +19,7 @@ import (
 	"fiyen-backend/internal/middleware"
 	"fiyen-backend/internal/models"
 	"fiyen-backend/internal/notifications"
+	"fiyen-backend/internal/paiements"
 	"fiyen-backend/internal/tracking"
 	"fiyen-backend/internal/util"
 )
@@ -53,6 +54,7 @@ func main() {
 		// Expo n'exige aucune configuration pour envoyer : le jeton d'accès
 		// ne sert que si la sécurité push est activée côté EAS.
 		Notifications: notifications.NouvelEnvoyeurExpo(cfg.ExpoJetonAcces),
+		Paiements:     choisirAgregateur(cfg.PaiementAgregateur),
 	}
 
 	app := fiber.New(fiber.Config{
@@ -109,6 +111,13 @@ func main() {
 	// destinataires partagent une même adresse.
 	app.Get("/api/public/suivi/:jeton", limite("suivi", 120), deps.ObtenirSuiviPublic)
 
+	// Notification de l'agrégateur de paiement. Publique par nature, déclarée
+	// avant le groupe authentifié pour la même raison que le suivi. Elle ne
+	// marque rien « payé » à elle seule : voir handlers.NotificationPaiement.
+	// Plafond large : l'agrégateur notifie depuis quelques adresses seulement,
+	// toutes les compagnies confondues.
+	app.Post("/api/public/paiements/notification", limite("paiement", 600), deps.NotificationPaiement)
+
 	// Le renouvellement a sa propre limite, plus haute : il n'y a rien à
 	// deviner sur un jeton de 256 bits d'aléa, alors qu'un opérateur mobile
 	// burkinabè fait sortir beaucoup d'abonnés derrière la même IP. Une limite
@@ -162,6 +171,7 @@ func main() {
 	// Le reçu de la compagnie porte le nom du livreur ; celui du partenaire
 	// non — la garantie de masquage vaut aussi sur papier.
 	coursesGroup.Get("/:id/recu", middleware.RolesRequis(models.RoleCompagnie), deps.RecuCourse)
+	coursesGroup.Get("/:id/paiement", middleware.RolesRequis(models.RoleCompagnie), deps.ObtenirPaiementCourse)
 	coursesGroup.Post("/:id/lien-partage", middleware.RolesRequis(models.RoleCompagnie), deps.GenererLienRecuCourse)
 	coursesGroup.Get("/:id/trajet", middleware.RolesRequis(models.RoleCompagnie), deps.TrajetCourse)
 
@@ -246,6 +256,8 @@ func main() {
 	commandes.Get("/:id/recu", deps.RecuCommande)
 	commandes.Post("/:id/lien-partage", deps.GenererLienRecuCommande)
 	commandes.Get("/:id/trajet", deps.TrajetCommande)
+	commandes.Get("/:id/paiement", deps.ObtenirPaiementCommande)
+	commandes.Post("/:id/paiement", limite("paiement-initiation", 20), deps.InitierPaiementCommande)
 	commandes.Post("/:id/annuler", deps.AnnulerCoursePartenaire)
 
 	// La file des commandes entrantes vit sous /dashboard et non à la racine :
@@ -384,5 +396,29 @@ func main() {
 		log.Default(),
 	)
 
+	// Rapprochement des paiements ouverts : rattrape toute notification
+	// perdue. Ne tourne pas sans agrégateur.
+	go paiements.RapprocherPeriodiquement(
+		ctxFond, pool, deps.Paiements,
+		time.Duration(cfg.PaiementRapprochementS)*time.Second,
+		time.Duration(cfg.PaiementExpirationMin)*time.Minute,
+		log.Default(),
+	)
+
 	log.Fatal(app.Listen(":" + cfg.Port))
+}
+
+// choisirAgregateur traduit PAIEMENT_AGREGATEUR. Aucun agrégateur n'est encore
+// branché : le choix commercial n'est pas fait, et le format de notification de
+// chacun se lit dans sa documentation de marchand. Une valeur inconnue arrête
+// le démarrage — un serveur qui croirait encaisser sans rien encaisser serait
+// pire qu'un serveur qui refuse de démarrer.
+func choisirAgregateur(nom string) paiements.Agregateur {
+	switch nom {
+	case "":
+		return paiements.NonConfigure{}
+	default:
+		log.Fatalf("PAIEMENT_AGREGATEUR=%q : agrégateur inconnu (aucun n'est encore branché)", nom)
+		return nil
+	}
 }

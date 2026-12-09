@@ -46,6 +46,18 @@ type Config struct {
 	// La perdre rend introuvables tous les comptes : la sauvegarder hors du
 	// serveur, comme la base.
 	CleTelephone string
+	// PaiementAgregateur nomme l'agrégateur mobile money branché. Vide : aucun,
+	// et toute demande de paiement est refusée explicitement (voir le paquet
+	// paiements). Une valeur inconnue empêche le démarrage.
+	PaiementAgregateur string
+	// PaiementExpirationMin : une page de paiement restée sans issue au-delà
+	// passe en « expiré », ce qui permet d'en ouvrir une nouvelle.
+	PaiementExpirationMin int
+	// PaiementRapprochementS : intervalle de consultation des paiements
+	// ouverts, filet sous les notifications perdues.
+	PaiementRapprochementS int
+	// URLEspacePartenaire : où l'agrégateur renvoie le payeur après paiement.
+	URLEspacePartenaire string
 }
 
 // secretExemple est la valeur de .env.example. Elle est publique : un serveur
@@ -102,6 +114,11 @@ func Load() *Config {
 		// pas de front séparé à viser.
 		URLPublique: getEnv("URL_PUBLIQUE", "http://localhost:8090"),
 		URLSuivi:    getEnv("URL_SUIVI", "http://localhost:5176"),
+
+		PaiementAgregateur:     getEnv("PAIEMENT_AGREGATEUR", ""),
+		PaiementExpirationMin:  getEnvInt("PAIEMENT_EXPIRATION_MINUTES", 30),
+		PaiementRapprochementS: getEnvInt("PAIEMENT_RAPPROCHEMENT_SECONDES", 120),
+		URLEspacePartenaire:    getEnv("URL_ESPACE_PARTENAIRE", "http://localhost:5177"),
 	}
 }
 

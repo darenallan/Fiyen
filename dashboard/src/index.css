@@ -1842,3 +1842,16 @@ tbody tr:last-child td { border-bottom: none; }
   resize: vertical;
   font: inherit;
 }
+
+/* Paiement dans le reçu : seul « anomalie » appelle l'attention. */
+.recu-paiement {
+  margin: 0;
+}
+
+.recu-paiement.reussi strong {
+  color: var(--succes-texte);
+}
+
+.recu-paiement.anomalie strong {
+  color: #a53f13;
+}

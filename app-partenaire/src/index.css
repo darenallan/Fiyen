@@ -1149,3 +1149,24 @@ button.discret {
 .leaflet-container .leaflet-control-attribution a {
   color: var(--tx-clair);
 }
+
+/* Paiement mobile money : la confirmation porte une icône, pas seulement une couleur. */
+.paiement-regle {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  color: var(--succes-texte);
+  font-weight: 600;
+  margin: 0;
+}
+
+.paiement-regle .icone {
+  flex: none;
+}
+
+.actions-paiement {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  margin-top: var(--e-3);
+}

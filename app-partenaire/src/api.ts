@@ -237,6 +237,29 @@ export interface Position {
   horodatage: string;
 }
 
+/** Une tentative de paiement mobile money (voir backend/internal/paiements). */
+export interface Paiement {
+  reference: string;
+  statut: 'en_attente' | 'reussi' | 'echoue' | 'expire' | 'anomalie';
+  montant: number;
+  devise: string;
+  url_paiement?: string;
+  operateur?: string;
+  reference_operateur?: string;
+  motif?: string;
+  cree_le: string;
+  issue_le?: string;
+}
+
+/** Le serveur dit si l'on peut payer, et pourquoi pas : le front ne recalcule pas la règle. */
+export interface EtatPaiement {
+  possible: boolean;
+  raison?: string;
+  montant?: number;
+  devise: string;
+  dernier?: Paiement;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -471,6 +494,12 @@ export const api = {
     requete<{ url: string; url_suivi: string; expire_le: string }>(`/api/commandes/${id}/lien-partage`, {
       method: 'POST',
     }),
+
+  etatPaiement: (id: string) => requete<EtatPaiement>(`/api/commandes/${id}/paiement`),
+
+  /** Ouvre (ou rend, si elle est encore ouverte) la page de paiement de l'agrégateur. */
+  initierPaiement: (id: string) =>
+    requete<Paiement>(`/api/commandes/${id}/paiement`, { method: 'POST' }),
 
   annulerCommande: (id: string) =>
     requete<void>(`/api/commandes/${id}/annuler`, { method: 'POST' }),
