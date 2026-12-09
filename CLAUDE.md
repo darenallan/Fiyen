@@ -70,6 +70,8 @@ cd app-partenaire && npm run dev  # :5177
 
 `URL_PUBLIQUE` (dans `backend/.env`) préfixe les liens de reçu partagés par WhatsApp — voir « Lien de reçu partageable » plus bas. C'est l'API elle-même qui rend cette page, il n'y a pas de front séparé à viser.
 
+`URL_SUIVI` préfixe le lien de suivi en direct (`/suivi/:jeton`) : c'est l'adresse d'**app-client**, pas de l'API — voir « Suivi en direct par lien ».
+
 ### Points de contrôle
 
 | Route | Question | Où la brancher |
@@ -171,6 +173,11 @@ Pièges de routage rencontrés, à ne pas réintroduire :
 - `app.Group("/commandes", …)` filtre par **préfixe de chaîne**, pas par
   segment : il capturait aussi `/commandes-entrantes`. Cette route vit
   désormais sous `/api/dashboard/`.
+- `app.Group("/api", AuthRequis)` pose son middleware sur **tout le préfixe**
+  `/api` : une route publique sous `/api/` déclarée *après* lui rend 401. Les
+  routes `/api/public/...` sont donc déclarées avant ce groupe dans `main.go`.
+  Un test Go qui monte la route seul ne le voit pas — `test-suivi-public-ui.mjs`
+  l'a attrapé.
 - `/commandes/carnet` doit être déclaré **avant** `/commandes/:id`, sinon
   « carnet » est capturé comme identifiant.
 
@@ -374,6 +381,43 @@ Tests : 7 tests Go, `test-partage-ui.mjs` (14 — les deux applications,
 test sur le cloisonnement entre compagnies — n'importe laquelle pouvait générer
 le lien d'une course qui n'était pas la sienne. Comblé par
 `TestLienPartage_UneAutreCompagnieNePeutPasEnGenererUn`.
+
+## Suivi en direct par lien (sans compte)
+
+`/suivi/:jeton` dans **app-client** — ce que reçoit le destinataire d'une
+commande partenaire, par WhatsApp. Il n'a pas l'application, souvent pas de
+compte, et ne peut pas toujours en créer un (numéro déjà connu, pas de
+vérification SMS) : avant ce lien, le suivi client était inutilisable dans le
+flux réel.
+
+- **Même jeton que le reçu** (`liens_partages_recu`) : même audience, même
+  portée. `POST …/lien-partage` renvoie désormais `url` (reçu) **et**
+  `url_suivi`. Les boutons « Partager par WhatsApp » envoient le suivi tant
+  que la course est en cours, le reçu après ; l'espace partenaire a en plus
+  « Envoyer le suivi au destinataire » sur l'écran de la commande.
+- Deux routes publiques : `GET /api/public/suivi/:jeton` (état) et
+  `GET /ws/public/suivi/:jeton` (positions). Le jeton est résolu **avant**
+  l'upgrade : un jeton inconnu rend un vrai 404, pas une socket muette.
+- **Plus étroit que le reçu** : ni nom du destinataire, ni adresse de retrait,
+  ni description, ni auteurs du journal (`EtapeSuivi` = type + heure). Un
+  message WhatsApp se transfère ; ne reste que ce qui sert à attendre son colis.
+- Position **toujours anonymisée**, et seulement pendant
+  `assignee`/`recuperee`/`en_route` : le relais (`relayerPositionCourse`) est
+  le même que pour le suivi authentifié, contrôle de fin de course compris. À
+  la livraison, le serveur ferme en 1000 et la page relit l'état.
+- La carte est la même composante que l'écran connecté (`CarteSuivi`, source
+  de socket injectée). Une position de plus de 2 min est dite ancienne plutôt
+  que présentée comme actuelle.
+- **Pas de messagerie** sur cette page : le canal masqué exige de savoir qui
+  parle, ce qu'un lien transférable ne garantit pas.
+- **Pas d'envoi automatique à la création** : il n'y a pas de passerelle SMS
+  (voir « Notifications push »). C'est la personne qui partage qui choisit le
+  contact, comme pour le reçu.
+
+Tests : 6 tests Go (`suivi_public_test.go` — dont relais anonyme réel par
+Redis, fermeture à la livraison, 404 avant upgrade),
+`test-suivi-public-ui.mjs` (22, Chrome, sans compte) et `test-partage-ui.mjs`
+mis à jour (17).
 
 ## Rejeu du trajet sur la carte
 

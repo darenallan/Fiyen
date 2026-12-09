@@ -154,11 +154,16 @@ export function EcranRecu({
     setPartageEnCours(true);
     setErreurPartage(null);
     try {
-      const { url } = await api.lienPartageRecu(commandeID);
+      const { url, url_suivi } = await api.lienPartageRecu(commandeID);
       // `wa.me/?text=` sans numéro : la plateforme ne connaît que
       // `telephone_hash`, jamais le numéro en clair du destinataire. C'est
       // celui qui partage qui choisit le contact depuis son propre téléphone.
-      const message = `Reçu de livraison ${recu.numero} — ${recu.compagnie_nom}\n${url}`;
+      // Tant que le colis n'est pas remis, ce qui sert au destinataire est le
+      // suivi en direct ; après, c'est le reçu. Même jeton derrière les deux.
+      const enCours = recu.statut !== 'livree' && recu.statut !== 'annulee';
+      const message = enCours
+        ? `Suivez votre livraison ${recu.numero} — ${recu.compagnie_nom}, en direct :\n${url_suivi}`
+        : `Reçu de livraison ${recu.numero} — ${recu.compagnie_nom}\n${url}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
     } catch (err) {
       setErreurPartage(err instanceof ApiError ? err.message : 'Partage impossible');

@@ -663,6 +663,7 @@ installer({
     if ((m = chemin.match(/^\/api\/commandes\/([^/]+)\/lien-partage$/)) && methode === 'POST') {
       return {
         url: `https://fiyen.example/r/demo-${m[1].slice(-8)}`,
+        url_suivi: `https://fiyen.example/suivi/demo-${m[1].slice(-8)}`,
         expire_le: new Date(Date.now() + 90 * 86_400_000).toISOString(),
       };
     }

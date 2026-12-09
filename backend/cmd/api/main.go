@@ -101,6 +101,14 @@ func main() {
 	// code inconnu et un lien fermé rendent le même 404.
 	app.Get("/api/public/compagnies/:code", limite("public", 60), deps.ObtenirCompagniePublique)
 
+	// État d'une course derrière un lien de suivi (`/suivi/:jeton`). Déclarée
+	// **avant** `app.Group("/api", AuthRequis)` : ce groupe pose son middleware
+	// sur tout le préfixe `/api`, et une route publique déclarée après lui
+	// recevrait un 401. Plafond plus large que le reçu : la page se rafraîchit
+	// toutes les 20 s, et derrière le NAT d'un opérateur mobile plusieurs
+	// destinataires partagent une même adresse.
+	app.Get("/api/public/suivi/:jeton", limite("suivi", 120), deps.ObtenirSuiviPublic)
+
 	// Le renouvellement a sa propre limite, plus haute : il n'y a rien à
 	// deviner sur un jeton de 256 bits d'aléa, alors qu'un opérateur mobile
 	// burkinabè fait sortir beaucoup d'abonnés derrière la même IP. Une limite
@@ -330,6 +338,17 @@ func main() {
 	lienPartageLimiter := limite("lien-partage", 60)
 	app.Get("/r/:jeton", lienPartageLimiter, deps.RecuPartage)
 	app.Get("/r/:jeton/preuve/media", lienPartageLimiter, deps.MediaPreuvePartage)
+
+	// --- Suivi en direct par lien (public, même jeton que le reçu) ---
+	//
+	// Lu par la page `/suivi/:jeton` d'app-client. La lecture JSON est déclarée
+	// plus haut, avant le groupe `/api` authentifié (voir là-bas).
+	app.Get("/ws/public/suivi/:jeton",
+		wsLimiter,
+		deps.JetonSuiviValide,
+		upgradeSeulement,
+		websocket.New(deps.SuiviPublicWS),
+	)
 
 	// Deux points de contrôle, aux conséquences distinctes :
 	//   /health       interroge Postgres et Redis → sonde de *readiness*

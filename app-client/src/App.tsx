@@ -2,8 +2,23 @@ import { useEffect, useState } from 'react';
 import { api, getToken, setToken, setOnUnauthorized, assurerJetonFrais } from './api';
 import { Login } from './Login';
 import { EcranClient } from './EcranClient';
+import { SuiviPublic } from './SuiviPublic';
+
+/** `/suivi/:jeton` : la page de suivi par lien, ouverte sans compte. Le jeton
+ *  est du base64url (32 octets aléatoires, voir `lien_partage.go`). */
+function jetonSuiviDeLAdresse(): string | null {
+  const m = window.location.pathname.match(/^\/suivi\/([A-Za-z0-9_-]{16,})\/?$/);
+  return m ? m[1] : null;
+}
 
 function App() {
+  // Avant toute logique de session : la page publique ne dépend pas d'un
+  // compte, et ne doit pas renvoyer vers l'écran de connexion.
+  const jeton = jetonSuiviDeLAdresse();
+  return jeton ? <SuiviPublic jeton={jeton} /> : <AppConnectee />;
+}
+
+function AppConnectee() {
   const [connecte, setConnecte] = useState(() => getToken() !== null);
 
   useEffect(() => {

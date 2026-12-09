@@ -211,7 +211,15 @@ func (d *Deps) CoursePositionWS(conn *websocket.Conn) {
 		return
 	}
 
-	subCtx, cancel := context.WithCancel(ctx)
+	d.relayerPositionCourse(conn, courseID, *livreurID, anonymiser)
+}
+
+// relayerPositionCourse relaie la position du livreur d'une course jusqu'à la
+// fermeture de la socket ou la fin de la course. Partagé par le suivi
+// authentifié et le suivi public par lien (`SuiviPublicWS`) : le contrôle de
+// fin de course et l'anonymisation ne doivent exister qu'en un seul endroit.
+func (d *Deps) relayerPositionCourse(conn *websocket.Conn, courseID, livreurID uuid.UUID, anonymiser bool) {
+	subCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	go func() {
@@ -235,7 +243,7 @@ func (d *Deps) CoursePositionWS(conn *websocket.Conn) {
 			case <-subCtx.Done():
 				return
 			case <-ticker.C:
-				if !d.courseEncoreSuivie(subCtx, courseID, *livreurID) {
+				if !d.courseEncoreSuivie(subCtx, courseID, livreurID) {
 					cancel()
 					return
 				}
@@ -243,7 +251,7 @@ func (d *Deps) CoursePositionWS(conn *websocket.Conn) {
 		}
 	}()
 
-	_ = tracking.SouscrirePositionCourse(subCtx, d.Redis, *livreurID, func(payload []byte) {
+	_ = tracking.SouscrirePositionCourse(subCtx, d.Redis, livreurID, func(payload []byte) {
 		sortie := payload
 		if anonymiser {
 			propre, ok := anonymiserPosition(payload)

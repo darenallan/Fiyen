@@ -88,14 +88,19 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
     setPartageEnCours(true);
     setErreurPartage(null);
     try {
-      const { url } = await api.post<{ url: string; expire_le: string }>(
+      const { url, url_suivi } = await api.post<{ url: string; url_suivi: string; expire_le: string }>(
         `/api/courses/${courseId}/lien-partage`
       );
       // `wa.me/?text=` sans numéro : la plateforme ne connaît que
       // `telephone_hash`, jamais le numéro en clair du destinataire. Le lien
       // pointe vers le reçu **sans le livreur**, même si ce panneau-ci
       // l'affiche à la compagnie — la frontière se refait côté serveur.
-      const message = `Reçu de livraison ${recu.numero} — ${recu.compagnie_nom}\n${url}`;
+      // Course en cours : le destinataire a besoin du suivi en direct, pas
+      // d'un reçu encore incomplet. Même jeton derrière les deux pages.
+      const enCours = recu.statut !== 'livree' && recu.statut !== 'annulee';
+      const message = enCours
+        ? `Suivez votre livraison ${recu.numero} — ${recu.compagnie_nom}, en direct :\n${url_suivi}`
+        : `Reçu de livraison ${recu.numero} — ${recu.compagnie_nom}\n${url}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
     } catch (err) {
       setErreurPartage(err instanceof ApiError ? err.message : 'Partage impossible');

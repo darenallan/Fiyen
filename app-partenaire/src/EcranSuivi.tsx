@@ -54,6 +54,7 @@ export function EcranSuivi({
   const [connecte, setConnecte] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [annulation, setAnnulation] = useState(false);
+  const [envoiSuivi, setEnvoiSuivi] = useState(false);
 
   const conteneurRef = useRef<HTMLDivElement | null>(null);
   const carteRef = useRef<L.Map | null>(null);
@@ -252,6 +253,23 @@ export function EcranSuivi({
     carte.panTo(point, { animate: true });
   }, [position]);
 
+  async function envoyerSuivi() {
+    setEnvoiSuivi(true);
+    setErreur(null);
+    try {
+      const { url_suivi } = await api.lienPartageRecu(commandeID);
+      // `wa.me/?text=` sans numéro : la plateforme ne connaît que
+      // `telephone_hash`. C'est le partenaire qui choisit le contact depuis
+      // son propre téléphone.
+      const message = `Suivez votre livraison ${commande?.numero ?? ''} en direct :\n${url_suivi}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+    } catch (err) {
+      setErreur(err instanceof ApiError ? err.message : 'Lien de suivi indisponible');
+    } finally {
+      setEnvoiSuivi(false);
+    }
+  }
+
   async function annuler() {
     setAnnulation(true);
     setErreur(null);
@@ -404,6 +422,20 @@ export function EcranSuivi({
           de bon de commande, après il fait office de reçu. Le réserver à
           « livrée » priverait le partenaire du justificatif au moment où il en
           a le plus besoin — quand il confie le colis. */}
+      {/* Le destinataire n'a pas de compte : ce lien est sa seule façon de
+          suivre le colis. Inutile une fois la course close — le reçu prend
+          le relais. */}
+      {!annulee && commande.statut !== 'livree' && (
+        <button
+          type="button"
+          className="principal bloc"
+          onClick={() => void envoyerSuivi()}
+          disabled={envoiSuivi}
+        >
+          {envoiSuivi ? 'Préparation du lien…' : 'Envoyer le suivi au destinataire'}
+        </button>
+      )}
+
       <button type="button" className="contour bloc" onClick={onRecu}>
         Voir le reçu
       </button>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { urlWebSocketCourse, assurerJetonFrais, type PositionLivreur } from './api';
+import type { PositionLivreur } from './api';
 
 /** Ouagadougou — vue par défaut avant la première position reçue. */
 const CENTRE_DEFAUT: [number, number] = [12.3714, -1.5197];
@@ -9,14 +9,44 @@ const CENTRE_DEFAUT: [number, number] = [12.3714, -1.5197];
 const DELAI_RECONNEXION_MIN_MS = 1000;
 const DELAI_RECONNEXION_MAX_MS = 15000;
 
+/** Au-delà, la position affichée est dite ancienne plutôt que présentée comme
+ *  actuelle : un livreur passé sous un tunnel de réseau n'est pas immobile. */
+const POSITION_ANCIENNE_MS = 2 * 60 * 1000;
+
+type Point = { latitude: number; longitude: number };
+
+interface Props {
+  /** Change quand la course suivie change : relance la connexion. */
+  cle: string;
+  /** Rend l'URL de la socket, ou null si elle ne peut pas s'ouvrir. Appelée à
+   *  chaque (re)connexion : un jeton d'accès doit être frais *avant* le
+   *  handshake, il ne se rattrape pas après. */
+  ouvrirSocket: () => Promise<string | null>;
+  /** Dernière position connue, pour ne pas montrer une carte vide en
+   *  attendant le prochain envoi du livreur. */
+  positionInitiale?: Point & { horodatage: string };
+  /** Point de livraison, quand la commande a une épingle. */
+  arrivee?: Point;
+  /** Le serveur a refermé le suivi (course terminée) : inutile de se
+   *  reconnecter, l'appelant relit l'état de la course. */
+  onSuiviFerme?: () => void;
+}
+
 /**
  * Suivi en direct du livreur pour la course en cours.
  *
  * Le canal ne transporte qu'une position : le client voit *où* est son colis,
  * jamais *qui* le porte.
  */
-export function CarteSuivi({ courseId }: { courseId: string }) {
-  const [position, setPosition] = useState<PositionLivreur | null>(null);
+export function CarteSuivi({ cle, ouvrirSocket, positionInitiale, arrivee, onSuiviFerme }: Props) {
+  const [position, setPosition] = useState<Omit<PositionLivreur, 'livreur_id'> | null>(
+    positionInitiale ?? null,
+  );
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  const ouvrirRef = useRef(ouvrirSocket);
+  const onFermeRef = useRef(onSuiviFerme);
+  ouvrirRef.current = ouvrirSocket;
+  onFermeRef.current = onSuiviFerme;
   const [connecte, setConnecte] = useState(false);
 
   const conteneurRef = useRef<HTMLDivElement | null>(null);
@@ -66,14 +96,16 @@ export function CarteSuivi({ courseId }: { courseId: string }) {
 
     async function connecter() {
       if (!montéRef.current) return;
-      // Le jeton part dans l'URL du handshake et ne peut pas être rejoué :
-      // il doit être frais *avant* l'ouverture, pas rattrapé après.
-      await assurerJetonFrais();
+      const url = await ouvrirRef.current();
       if (!montéRef.current) return;
+      if (url === null) {
+        programmerReconnexion();
+        return;
+      }
 
       let ws: WebSocket;
       try {
-        ws = new WebSocket(urlWebSocketCourse(courseId));
+        ws = new WebSocket(url);
       } catch {
         programmerReconnexion();
         return;
@@ -87,15 +119,23 @@ export function CarteSuivi({ courseId }: { courseId: string }) {
 
       ws.onmessage = (event) => {
         try {
-          setPosition(JSON.parse(event.data) as PositionLivreur);
+          const p = JSON.parse(event.data) as PositionLivreur;
+          // Seul le point et l'heure sont gardés, quoi que le canal porte.
+          setPosition({ latitude: p.latitude, longitude: p.longitude, horodatage: p.horodatage });
         } catch {
           // message illisible : ignoré
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         wsRef.current = null;
         if (montéRef.current) setConnecte(false);
+        // 1000 = fermeture voulue par le serveur : la course n'est plus en
+        // cours. Se reconnecter en boucle n'y changerait rien.
+        if (event.code === 1000) {
+          onFermeRef.current?.();
+          return;
+        }
         programmerReconnexion();
       };
 
@@ -122,7 +162,37 @@ export function CarteSuivi({ courseId }: { courseId: string }) {
         wsRef.current = null;
       }
     };
-  }, [courseId]);
+  }, [cle]);
+
+  // Point de livraison : posé une fois, il ne bouge pas. Dépendances sur les
+  // coordonnées, pas sur l'objet : il est recréé à chaque rafraîchissement.
+  const arriveeLat = arrivee?.latitude;
+  const arriveeLon = arrivee?.longitude;
+  useEffect(() => {
+    const carte = carteRef.current;
+    if (!carte || arriveeLat === undefined || arriveeLon === undefined) return;
+    const marqueur = L.marker([arriveeLat, arriveeLon], {
+      icon: L.divIcon({
+        className: 'marqueur-arrivee',
+        html: '<span class="point-arrivee"></span>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+      }),
+      title: 'Point de livraison',
+    }).addTo(carte);
+    if (!marqueurRef.current) carte.setView([arriveeLat, arriveeLon], 14);
+    return () => {
+      marqueur.remove();
+    };
+  }, [arriveeLat, arriveeLon]);
+
+  // L'âge de la position se recalcule sans attendre un nouveau message.
+  useEffect(() => {
+    const t = window.setInterval(() => setMaintenant(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const ageMs = position ? maintenant - new Date(position.horodatage).getTime() : 0;
+  const ancienne = position !== null && ageMs > POSITION_ANCIENNE_MS;
 
   // Recentrage systématique : le client suit un seul livreur et n'a pas de
   // raison de naviguer sur la carte, contrairement à l'opérateur du dashboard.
@@ -153,13 +223,20 @@ export function CarteSuivi({ courseId }: { courseId: string }) {
     <div className="carte apparition" style={{ animationDelay: '120ms' }}>
       <div className="entete" style={{ marginBottom: 14 }}>
         <h2 style={{ margin: 0 }}>Suivi en direct</h2>
-        <span className={`badge ${connecte && position ? 'succes' : ''}`}>
-          <span className={`pastille ${connecte && position ? 'vivante' : ''}`} />
-          {!connecte ? 'Reconnexion' : position ? 'En direct' : 'En attente'}
+        <span className={`badge ${connecte && position && !ancienne ? 'succes' : ''}`}>
+          <span className={`pastille ${connecte && position && !ancienne ? 'vivante' : ''}`} />
+          {!connecte ? 'Reconnexion' : position && !ancienne ? 'En direct' : 'En attente'}
         </span>
       </div>
 
       <div ref={conteneurRef} className="carte-suivi" />
+
+      {ancienne && (
+        <p className="attenue" style={{ marginTop: 12 }}>
+          Dernière position reçue il y a {Math.round(ageMs / 60000)} min — le réseau du livreur
+          peut être faible.
+        </p>
+      )}
 
       {!position && (
         <p className="attenue" style={{ marginTop: 12 }}>

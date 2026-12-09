@@ -78,6 +78,7 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 | `TRACES_RETENTION_JOURS` | `30` sur l'offre gratuite de Neon (voir le calcul au §5), `90` ensuite |
 | `CORS_ORIGINS` | les 4 adresses HTTPS des interfaces, séparées par des virgules, sans `/` final |
 | `URL_PUBLIQUE` | `https://api.<domaine>` (c'est elle qui fabrique les liens de reçu WhatsApp) |
+| `URL_SUIVI` | `https://suivi.<domaine>` (adresse d'app-client : préfixe le lien de suivi en direct envoyé au destinataire) |
 | `EXPO_ACCESS_TOKEN` | vide tant que la sécurité push n'est pas activée sur Expo |
 | `CLE_TELEPHONE` | **secret des numéros** (`openssl rand -hex 32`), différent de `JWT_SECRET`. Le perdre rend tous les comptes introuvables : le noter dans le gestionnaire de mots de passe, à côté de la sauvegarde de la base. Ne jamais le changer sans plan de migration |
 | `PROXY_DE_CONFIANCE` | `1` : Render ajoute l'adresse du client à `X-Forwarded-For`. Sans ce réglage, le rate limiting compte tous les utilisateurs comme un seul |
@@ -114,7 +115,7 @@ Pour chacune :
 - **Sans domaine (0 $)** : les adresses gratuites suffisent pour une démo
   (`fiyen-dashboard.pages.dev`, `fiyen-api.onrender.com`…). Elles font moins
   sérieux devant un client, et changer ensuite oblige à mettre à jour le CORS,
-  `URL_PUBLIQUE` et les variables des 4 sites.
+  `URL_PUBLIQUE`, `URL_SUIVI` et les variables des 4 sites.
 - **Avec un domaine** : 5 sous-domaines (`api`, `app`, `partenaire`,
   `livreur`, `suivi`). Si le domaine est géré par Cloudflare, chaque
   sous-domaine se branche en quelques clics, HTTPS automatique compris.
@@ -212,7 +213,7 @@ secrets, paiements éventuels.
    variables `VITE_API_BASE_URL` et `VITE_WS_BASE_URL`. Sans Git, possible
    aussi en dépôt direct : `npx wrangler pages deploy dist`.
 8. **CORS** : mettre les 4 adresses obtenues dans `CORS_ORIGINS` sur Render,
-   et `URL_PUBLIQUE`. Redémarrer l'API.
+   `URL_PUBLIQUE` et `URL_SUIVI`. Redémarrer l'API.
 9. **Données** :
    - **Production réelle** : **ne pas** lancer le jeu de démo. Créer la
      compagnie depuis l'écran « Créer un compte » du dashboard, puis ses
@@ -229,7 +230,7 @@ secrets, paiements éventuels.
     - app de suivi : la carte et la messagerie fonctionnent ;
     - reçu partagé : le lien `https://<api>/r/...` s'ouvre sur un autre téléphone.
 11. **Domaine** (facultatif au début) : acheter, brancher les 5
-    sous-domaines, mettre à jour CORS, `URL_PUBLIQUE` et les variables `VITE_*`,
+    sous-domaines, mettre à jour CORS, `URL_PUBLIQUE`, `URL_SUIVI` et les variables `VITE_*`,
     puis relancer les builds.
 
 ---

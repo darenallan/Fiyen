@@ -32,6 +32,11 @@ type Config struct {
 	// handlers.GenererLienRecu) : c'est cette adresse qui doit être jointe
 	// depuis un téléphone quelconque, donc jamais localhost en production.
 	URLPublique string
+	// URLSuivi préfixe le lien de suivi en direct envoyé au destinataire
+	// (`/suivi/:jeton`). C'est l'adresse d'app-client, pas celle de l'API :
+	// la page a besoin de la carte Leaflet, que la page HTML du reçu n'embarque
+	// volontairement pas.
+	URLSuivi string
 	// ProxyDeConfiance : l'API est derrière un proxy (Render) qui ajoute
 	// l'adresse du client à X-Forwarded-For. À laisser faux quand l'API est
 	// exposée directement — voir middleware.CleClient.
@@ -96,6 +101,7 @@ func Load() *Config {
 		// elle qui rend la page HTML du reçu partagé (voir main.go), il n'y a
 		// pas de front séparé à viser.
 		URLPublique: getEnv("URL_PUBLIQUE", "http://localhost:8090"),
+		URLSuivi:    getEnv("URL_SUIVI", "http://localhost:5176"),
 	}
 }
 

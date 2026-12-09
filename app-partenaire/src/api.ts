@@ -464,7 +464,7 @@ export const api = {
   trajet: (id: string) => requete<Trajet>(`/api/commandes/${id}/trajet`),
 
   lienPartageRecu: (id: string) =>
-    requete<{ url: string; expire_le: string }>(`/api/commandes/${id}/lien-partage`, {
+    requete<{ url: string; url_suivi: string; expire_le: string }>(`/api/commandes/${id}/lien-partage`, {
       method: 'POST',
     }),
 
