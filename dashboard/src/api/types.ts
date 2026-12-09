@@ -115,11 +115,31 @@ export interface Preuve {
  * Aucun montant n'y figure : `config_tarifaire` porte un abonnement et une
  * commission, pas un tarif par course.
  */
+/** Détail chiffré du reçu : absent tant qu'aucun prix n'a été figé. */
+export interface Facturation {
+  /** `poids` : tarif au kilo du partenaire ; `bareme` : barème de la compagnie. */
+  mode: 'poids' | 'bareme';
+  poids_declare_kg?: number;
+  poids_constate_kg?: number;
+  prix_par_kg?: number;
+  distance_km?: number;
+  /** Annoncé à la commande. */
+  prix_estime?: number;
+  /** Recalculé après pesée. */
+  prix_final?: number;
+  /** Ce qui est dû : le final s'il existe, l'annoncé sinon. */
+  montant: number;
+  devise: string;
+}
+
 export interface Recu {
   numero: string;
   statut: StatutCourse;
   compagnie_nom: string;
   partenaire_nom?: string;
+  partenaire_type?: 'entreprise' | 'particulier';
+  partenaire_repere?: string;
+  facturation?: Facturation;
   destinataire_nom: string;
   adresse_depart: string;
   repere_depart?: string;

@@ -67,6 +67,15 @@ interface Partenaire {
   nb_collaborateurs: number;
   nb_courses: number;
   created_at: string;
+  type?: 'entreprise' | 'particulier';
+  prix_par_kg?: number | null;
+}
+interface VersionTarif {
+  id: string;
+  prix_par_kg: number | null;
+  devise: string;
+  motif?: string;
+  created_at: string;
 }
 interface Collaborateur {
   id: string;
@@ -105,6 +114,7 @@ const etat = {
     historique: Record<string, unknown>[];
   },
   recus: {} as Record<string, Record<string, unknown>>,
+  tarifs: {} as Record<string, VersionTarif[]>,
   numero: 1142,
 };
 
@@ -166,6 +176,128 @@ for (const [nom, repere, nbc, nbcourses, jours] of AUTRES_PARTENAIRES) {
       })),
     ],
     invitations: [],
+  };
+}
+
+// ---------------------------------------------------------------- facturation au kilo
+
+/**
+ * Un grossiste facturé au kilo, avec deux versions de tarif, et trois
+ * courses dont une pesée plus lourde que déclarée au retrait : de quoi montrer
+ * la colonne « Facturation », le panneau de tarif et la facture corrigée.
+ * Un particulier venu par le lien de la compagnie complète la liste.
+ */
+const ID_KG = nouvelId();
+etat.partenaires.push(
+  {
+    id: ID_KG,
+    nom: 'Sahel Distribution',
+    repere: 'Kossodo, entrepôt n° 4, portail gris',
+    statut: 'actif',
+    visibilite_collaborateurs: 'entreprise',
+    nb_collaborateurs: 2,
+    nb_courses: 3,
+    created_at: ilYA(45),
+    type: 'entreprise',
+    prix_par_kg: 250,
+  },
+  {
+    id: nouvelId(),
+    nom: 'Moussa Kaboré',
+    statut: 'actif',
+    visibilite_collaborateurs: 'entreprise',
+    nb_collaborateurs: 1,
+    nb_courses: 1,
+    created_at: ilYA(2),
+    type: 'particulier',
+    prix_par_kg: null,
+  },
+);
+etat.collabs[ID_KG] = {
+  collaborateurs: [
+    { id: nouvelId(), nom: 'Sahel Distribution', role: 'partenaire', actif: true, nb_courses: 2, created_at: ilYA(45) },
+    { id: nouvelId(), nom: 'Issouf Ouattara', role: 'collaborateur', actif: true, nb_courses: 1, created_at: ilYA(40) },
+  ],
+  invitations: [],
+};
+etat.tarifs[ID_KG] = [
+  { id: nouvelId(), prix_par_kg: 250, devise: 'XOF', motif: 'Révision annuelle, carburant', created_at: ilYA(12) },
+  { id: nouvelId(), prix_par_kg: 200, devise: 'XOF', motif: 'Contrat initial', created_at: ilYA(45) },
+];
+
+/** Prix au kilo : centièmes de kilo entiers, arrondi au franc supérieur (comme le serveur). */
+const auPoids = (prixKg: number, kg: number) => Math.ceil((Math.round(kg * 100) * prixKg) / 100);
+
+const COURSES_KG: Array<{
+  depart: string; arrivee: string; dest: string; colis: string;
+  declare: number; constate?: number; statut: StatutCourse; heures: number;
+}> = [
+  { depart: 'Kossodo, entrepôt n° 4', arrivee: 'Marché de Rood Woko, allée des tissus', dest: 'Boutique Ilboudo',
+    colis: '2 cartons de savon', declare: 10, constate: 12.5, statut: 'livree', heures: 26 },
+  { depart: 'Kossodo, entrepôt n° 4', arrivee: 'Tampouy, alimentation Wend Panga', dest: 'Alimentation Wend Panga',
+    colis: 'Sacs de riz', declare: 25, statut: 'livree', heures: 50 },
+  { depart: 'Kossodo, entrepôt n° 4', arrivee: 'Pissy, kiosque face à la pharmacie', dest: 'Kiosque Pissy',
+    colis: 'Cartons d’huile', declare: 8, statut: 'en_route', heures: 0.5 },
+];
+for (const k of COURSES_KG) {
+  const id = nouvelId();
+  const cree = new Date(Date.now() - k.heures * 3_600_000);
+  const at = (min: number) => new Date(cree.getTime() + min * 60_000).toISOString();
+  const l = etat.livreurs[0];
+  etat.courses.unshift({
+    id,
+    compagnie_id: etat.courses[0]?.compagnie_id ?? 'demo-compagnie',
+    destinataire_id: 'demo-dest-kg',
+    livreur_id: l?.id ?? null,
+    statut: k.statut,
+    adresse_depart: k.depart,
+    adresse_arrivee: k.arrivee,
+    created_at: cree.toISOString(),
+    updated_at: at(k.statut === 'livree' ? 48 : 20),
+  });
+  const prixKg = k.heures > 24 * 12 ? 200 : 250;
+  const journal: Record<string, unknown>[] = [
+    { type: 'creee', auteur_role: 'partenaire', horodatage: at(0) },
+    { type: 'assignee', auteur_role: 'compagnie', horodatage: at(4) },
+    { type: 'recuperee', auteur_role: 'livreur', horodatage: at(15) },
+  ];
+  if (k.constate !== undefined) {
+    journal.push({
+      type: 'poids_corrige',
+      auteur_role: 'livreur',
+      details: { avant_kg: String(k.declare), apres_kg: String(k.constate) },
+      horodatage: at(16),
+    });
+  }
+  journal.push({ type: 'en_route', auteur_role: 'livreur', horodatage: at(20) });
+  if (k.statut === 'livree') journal.push({ type: 'livree', auteur_role: 'livreur', horodatage: at(48) });
+  const estime = auPoids(prixKg, k.declare);
+  const final = k.constate !== undefined ? auPoids(prixKg, k.constate) : undefined;
+  etat.recus[id] = {
+    numero: `FY-${etat.numero++}`,
+    statut: k.statut,
+    compagnie_nom: 'Fiyen Démo',
+    partenaire_nom: 'Sahel Distribution',
+    partenaire_type: 'entreprise',
+    partenaire_repere: 'Kossodo, entrepôt n° 4, portail gris',
+    destinataire_nom: k.dest,
+    adresse_depart: k.depart,
+    adresse_arrivee: k.arrivee,
+    description_colis: k.colis,
+    cree_par_nom: 'Issouf Ouattara',
+    livreur_nom: l?.nom,
+    facturation: {
+      mode: 'poids',
+      poids_declare_kg: k.declare,
+      ...(k.constate !== undefined ? { poids_constate_kg: k.constate, prix_final: final } : {}),
+      prix_par_kg: prixKg,
+      prix_estime: estime,
+      montant: final ?? estime,
+      devise: 'XOF',
+    },
+    journal,
+    cree_le: cree.toISOString(),
+    emis_le: maintenant(),
   };
 }
 
@@ -542,6 +674,51 @@ export async function repondreDemo<T>(path: string, options: RequestInit = {}): 
     const c = etat.collabs[pid];
     if (c) c.invitations = (c.invitations ?? []).filter((i) => i.id !== iid);
     return undefined as T;
+  }
+
+  // ---- facturation au kilo
+  if ((m = chemin.match(/^\/api\/partenaires\/([^/]+)\/tarif$/))) {
+    const id = m[1];
+    const p = etat.partenaires.find((x) => x.id === id);
+    if (!p) throw new ErreurDemo('Partenaire introuvable', 404);
+    const hist = (etat.tarifs[id] ??= []);
+    if (methode === 'GET') return ok({ actuel: hist[0] ?? null, historique: hist });
+    const valeur = b.prix_par_kg === null ? null : Number(b.prix_par_kg);
+    if (valeur !== null && (!Number.isInteger(valeur) || valeur <= 0 || valeur > 1_000_000)) {
+      throw new ErreurDemo('Le prix au kilo doit être un nombre entier de francs, supérieur à zéro', 400);
+    }
+    if (!hist.length && valeur === null) throw new ErreurDemo('Ce partenaire est déjà facturé au barème', 409);
+    const v: VersionTarif = {
+      id: nouvelId(),
+      prix_par_kg: valeur,
+      devise: 'XOF',
+      motif: b.motif ? String(b.motif) : undefined,
+      created_at: maintenant(),
+    };
+    hist.unshift(v);
+    p.prix_par_kg = valeur;
+    return ok(v);
+  }
+  if ((m = chemin.match(/^\/api\/courses\/([^/]+)\/poids$/)) && methode === 'PATCH') {
+    const id = m[1];
+    const r = recuDe(id);
+    const f = r?.facturation as Record<string, number | string> | undefined;
+    if (!r || !f || f.mode !== 'poids') throw new ErreurDemo('Cette course n’est pas facturée au poids', 409);
+    const statut = etat.courses.find((c) => c.id === id)?.statut;
+    if (statut === 'annulee') throw new ErreurDemo('Course annulée', 409);
+    const kg = Number(b.poids_kg);
+    if (!Number.isFinite(kg) || kg <= 0 || kg > 5000) throw new ErreurDemo('Poids invalide', 400);
+    const avant = (f.poids_constate_kg ?? f.poids_declare_kg) as number;
+    f.poids_constate_kg = kg;
+    f.prix_final = auPoids(f.prix_par_kg as number, kg);
+    f.montant = f.prix_final;
+    (r.journal as unknown[]).push({
+      type: 'poids_corrige',
+      auteur_role: 'compagnie',
+      details: { avant_kg: String(avant), apres_kg: String(kg) },
+      horodatage: maintenant(),
+    });
+    return ok({ poids_constate_kg: kg, prix_final: f.prix_final });
   }
 
   throw new ErreurDemo(`Fonction absente de la démo : ${methode} ${chemin}`, 404);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api/client';
-import type { ConfigTarifaire, DashboardStats } from '../api/types';
+// ConfigTarifaire : à réimporter avec le bloc « Votre abonnement Fiyen ».
+import type { DashboardStats } from '../api/types';
 import { Compteur } from '../components/Compteur';
 
 const LIBELLES_COURSES: Record<string, string> = {
@@ -68,7 +69,12 @@ function Repartition({ parts }: { parts: { libelle: string; valeur: number; coul
 
 export function Dashboard() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [config, setConfig] = useState<ConfigTarifaire | null>(null);
+  // MASQUÉ pour le moment, à la demande du client : le bloc « Votre abonnement
+  // Fiyen » (abonnement mensuel, livreurs inclus, commission) ne doit pas
+  // apparaître. Pour le rétablir, décommenter cet état, l'appel à
+  // /api/dashboard/config-tarifaire plus bas, le bloc JSX en fin de page, et
+  // réimporter ConfigTarifaire.
+  // const [config, setConfig] = useState<ConfigTarifaire | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,12 +83,13 @@ export function Dashboard() {
       .then(setStats)
       .catch((err) => setErreur(err instanceof ApiError ? err.message : 'Serveur injoignable. Vérifiez la connexion internet, puis rechargez la page.'));
 
-    api
-      .get<ConfigTarifaire>('/api/dashboard/config-tarifaire')
-      .then(setConfig)
-      .catch(() => {
-        // pas de barème configuré — non bloquant pour le tableau de bord
-      });
+    // MASQUÉ (voir plus haut) : abonnement Fiyen.
+    // api
+    //   .get<ConfigTarifaire>('/api/dashboard/config-tarifaire')
+    //   .then(setConfig)
+    //   .catch(() => {
+    //     // pas de barème configuré — non bloquant pour le tableau de bord
+    //   });
   }, []);
 
   const c = stats?.courses_par_statut ?? {};
@@ -162,6 +169,8 @@ export function Dashboard() {
         )}
       </div>
 
+      {/* MASQUÉ pour le moment, à la demande du client — voir le commentaire
+          sur l'état `config` en haut du composant.
       <div className="carte">
         <h2>Votre abonnement Fiyen</h2>
         {config ? (
@@ -185,6 +194,7 @@ export function Dashboard() {
           <p className="muted-inline">Aucun abonnement configuré pour votre compagnie.</p>
         )}
       </div>
+      */}
     </div>
   );
 }

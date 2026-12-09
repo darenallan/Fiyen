@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Commande, type StatutCourse } from './api';
-import { IconeAlerte, IconeColis, IconeFleche, IconePlus } from './composants/Icones';
+import { IconeAlerte, IconeColis, IconeFleche, IconeMoto, IconePlus } from './composants/Icones';
 
 const INTERVALLE_RAFRAICHISSEMENT_MS = 20000;
 
@@ -29,7 +29,10 @@ export function EcranCommandes({
   onOuvrir,
   onCommander,
   version = 0,
+  particulier = false,
 }: {
+  /** Un particulier « demande un livreur » ; une entreprise « commande ». */
+  particulier?: boolean;
   onOuvrir: (id: string) => void;
   onCommander: () => void;
   /** Incrementee a chaque evenement recu : declenche un rechargement sans
@@ -72,8 +75,8 @@ export function EcranCommandes({
       </div>
 
       <button type="button" className="principal bloc grand" onClick={onCommander}>
-        <IconePlus />
-        Commander une livraison
+        {particulier ? <IconeMoto /> : <IconePlus />}
+        {particulier ? 'Demander un livreur' : 'Commander une livraison'}
       </button>
 
       {erreur && (
@@ -88,7 +91,11 @@ export function EcranCommandes({
       ) : commandes.length === 0 ? (
         <div className="carte vide apparition">
           <IconeColis className="icone-vide" />
-          <p>Vous n’avez pas encore commandé de livraison.</p>
+          <p>
+            {particulier
+              ? 'Vous n’avez pas encore demandé de livreur.'
+              : 'Vous n’avez pas encore commandé de livraison.'}
+          </p>
           <p className="attenue">
             Indiquez d’où part le colis, où il va, et votre compagnie s’occupe du
             reste.

@@ -19,9 +19,12 @@ import { IconeAlerte, IconeCloche, IconeCroix, IconeEquipe, IconeVerrou } from '
  */
 export function EcranProfil({
   role,
+  particulier = false,
   onDeconnexion,
 }: {
   role: RolePartenaire;
+  /** Compte particulier : ni équipe ni réglages d'entreprise. */
+  particulier?: boolean;
   onDeconnexion: () => void;
 }) {
   const [partenaire, setPartenaire] = useState<Partenaire | null>(null);
@@ -39,7 +42,7 @@ export function EcranProfil({
   return (
     <div className="app">
       <div className="heros">
-        <p className="surtitre">Votre entreprise</p>
+        <p className="surtitre">{particulier ? 'Votre compte' : 'Votre entreprise'}</p>
         <h1>{partenaire?.nom ?? '…'}</h1>
         {partenaire?.repere && <p className="heros-sous">{partenaire.repere}</p>}
       </div>
@@ -56,19 +59,21 @@ export function EcranProfil({
           <div className="chiffres">
             <div>
               <p className="chiffre">{partenaire.nb_courses}</p>
-              <p className="surtitre">Livraisons</p>
+              <p className="surtitre">{partenaire.nb_courses > 1 ? 'Livraisons' : 'Livraison'}</p>
             </div>
-            <div>
-              <p className="chiffre">{partenaire.nb_collaborateurs + 1}</p>
-              <p className="surtitre">Comptes</p>
-            </div>
+            {!particulier && (
+              <div>
+                <p className="chiffre">{partenaire.nb_collaborateurs + 1}</p>
+                <p className="surtitre">Comptes</p>
+              </div>
+            )}
           </div>
         </section>
       )}
 
-      <Notifications role={role} />
+      {!particulier && <Notifications role={role} />}
 
-      {role === 'partenaire' && <Equipe />}
+      {role === 'partenaire' && !particulier && <Equipe />}
 
       <section className="carte apparition">
         <h2>Confidentialité</h2>

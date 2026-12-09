@@ -144,12 +144,26 @@ type Partenaire struct {
 	TelephoneHash *string                  `json:"-"`
 	Statut        string                   `json:"statut"`
 	Visibilite    VisibiliteCollaborateurs `json:"visibilite_collaborateurs"`
-	CreatedAt     time.Time                `json:"created_at"`
+	// Type : `entreprise` (une boutique, avec ses collaborateurs) ou
+	// `particulier` (inscrit seul depuis le lien public de la compagnie).
+	Type      TypePartenaire `json:"type"`
+	CreatedAt time.Time      `json:"created_at"`
 
 	// Renseignés par les vues de liste, pas par la table.
 	NbCollaborateurs int `json:"nb_collaborateurs"`
 	NbCourses        int `json:"nb_courses"`
+	// PrixParKg : tarif au poids en vigueur, nul si le partenaire suit le
+	// barème de la compagnie. Lu dans `tarifs_partenaires`.
+	PrixParKg *int `json:"prix_par_kg,omitempty"`
 }
+
+// TypePartenaire distingue une entreprise cliente d'un particulier.
+type TypePartenaire string
+
+const (
+	PartenaireEntreprise  TypePartenaire = "entreprise"
+	PartenaireParticulier TypePartenaire = "particulier"
+)
 
 // Collaborateur — vue d'un compte rattaché à un partenaire, telle que
 // l'affiche l'écran de gestion. Ni numéro ni empreinte n'en sortent.

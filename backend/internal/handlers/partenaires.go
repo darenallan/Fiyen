@@ -99,9 +99,9 @@ func (d *Deps) CreerPartenaire(c *fiber.Ctx) error {
 	err = tx.QueryRow(ctx, `
 		INSERT INTO partenaires (compagnie_id, nom, repere, telephone_hash, visibilite_collaborateurs)
 		VALUES ($1, $2, NULLIF($3, ''), $4, $5)
-		RETURNING id, compagnie_id, nom, repere, statut, visibilite_collaborateurs, created_at
+		RETURNING id, compagnie_id, nom, repere, statut, visibilite_collaborateurs, type, created_at
 	`, *claims.CompagnieID, body.Nom, body.Repere, telephoneHash, string(visibilite)).
-		Scan(&p.ID, &p.CompagnieID, &p.Nom, &p.Repere, &p.Statut, &p.Visibilite, &p.CreatedAt)
+		Scan(&p.ID, &p.CompagnieID, &p.Nom, &p.Repere, &p.Statut, &p.Visibilite, &p.Type, &p.CreatedAt)
 	if err != nil {
 		// L'index unique sur (compagnie_id, lower(nom)) est la seule contrainte
 		// susceptible de sauter ici.
@@ -132,13 +132,16 @@ func (d *Deps) ListerPartenaires(c *fiber.Ctx) error {
 
 	rows, err := d.DB.Query(c.Context(), `
 		SELECT p.id, p.compagnie_id, p.nom, p.repere, p.statut,
-		       p.visibilite_collaborateurs, p.created_at,
+		       p.visibilite_collaborateurs, p.type, p.created_at,
 		       (SELECT count(*) FROM utilisateurs u
 		         WHERE u.partenaire_id = p.id AND u.role = 'collaborateur'),
-		       (SELECT count(*) FROM courses co WHERE co.partenaire_id = p.id)
+		       (SELECT count(*) FROM courses co WHERE co.partenaire_id = p.id),
+		       `+sqlPrixParKgEnVigueur+`
 		FROM partenaires p
 		WHERE p.compagnie_id = $1
-		ORDER BY p.statut, lower(p.nom)
+		-- Les entreprises d'abord : ce sont elles que l'opérateur gère au
+		-- quotidien ; les particuliers s'inscrivent seuls et s'accumulent.
+		ORDER BY p.statut, p.type, lower(p.nom)
 	`, *claims.CompagnieID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "lecture des partenaires échouée")
@@ -150,7 +153,8 @@ func (d *Deps) ListerPartenaires(c *fiber.Ctx) error {
 	for rows.Next() {
 		var p models.Partenaire
 		if err := rows.Scan(&p.ID, &p.CompagnieID, &p.Nom, &p.Repere, &p.Statut,
-			&p.Visibilite, &p.CreatedAt, &p.NbCollaborateurs, &p.NbCourses); err != nil {
+			&p.Visibilite, &p.Type, &p.CreatedAt, &p.NbCollaborateurs, &p.NbCourses,
+			&p.PrixParKg); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, "lecture des partenaires échouée")
 		}
 		partenaires = append(partenaires, p)
@@ -209,10 +213,10 @@ func (d *Deps) MajPartenaire(c *fiber.Ctx) error {
 			statut = COALESCE($5, statut),
 			visibilite_collaborateurs = COALESCE($6, visibilite_collaborateurs)
 		WHERE id = $1 AND compagnie_id = $2
-		RETURNING id, compagnie_id, nom, repere, statut, visibilite_collaborateurs, created_at
+		RETURNING id, compagnie_id, nom, repere, statut, visibilite_collaborateurs, type, created_at
 	`, partenaireID, *claims.CompagnieID,
 		valeurOuVide(body.Nom), valeurOuVide(body.Repere), body.Statut, body.Visibilite,
-	).Scan(&p.ID, &p.CompagnieID, &p.Nom, &p.Repere, &p.Statut, &p.Visibilite, &p.CreatedAt)
+	).Scan(&p.ID, &p.CompagnieID, &p.Nom, &p.Repere, &p.Statut, &p.Visibilite, &p.Type, &p.CreatedAt)
 
 	if err == pgx.ErrNoRows {
 		return fiber.NewError(fiber.StatusNotFound, "partenaire introuvable")
@@ -255,14 +259,15 @@ func (d *Deps) MonPartenaire(c *fiber.Ctx) error {
 	var p models.Partenaire
 	err := d.DB.QueryRow(c.Context(), `
 		SELECT p.id, p.compagnie_id, p.nom, p.repere, p.statut,
-		       p.visibilite_collaborateurs, p.created_at,
+		       p.visibilite_collaborateurs, p.type, p.created_at,
 		       (SELECT count(*) FROM utilisateurs u
 		         WHERE u.partenaire_id = p.id AND u.role = 'collaborateur'),
-		       (SELECT count(*) FROM courses co WHERE co.partenaire_id = p.id)
+		       (SELECT count(*) FROM courses co WHERE co.partenaire_id = p.id),
+		       `+sqlPrixParKgEnVigueur+`
 		FROM partenaires p WHERE p.id = $1
 	`, *claims.PartenaireID).
 		Scan(&p.ID, &p.CompagnieID, &p.Nom, &p.Repere, &p.Statut, &p.Visibilite,
-			&p.CreatedAt, &p.NbCollaborateurs, &p.NbCourses)
+			&p.Type, &p.CreatedAt, &p.NbCollaborateurs, &p.NbCourses, &p.PrixParKg)
 
 	if err == pgx.ErrNoRows {
 		return fiber.NewError(fiber.StatusNotFound, "partenaire introuvable")
@@ -397,6 +402,17 @@ func (d *Deps) InviterCollaborateur(c *fiber.Ctx) error {
 	partenaireID, err := d.partenaireVise(c)
 	if err != nil {
 		return err
+	}
+
+	// Un particulier commande pour lui-même : lui ouvrir des comptes
+	// collaborateurs en ferait une entreprise qui ne dit pas son nom.
+	var typeP string
+	if err := d.DB.QueryRow(c.Context(),
+		`SELECT type FROM partenaires WHERE id = $1`, partenaireID).Scan(&typeP); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
+	}
+	if typeP == string(models.PartenaireParticulier) {
+		return fiber.NewError(fiber.StatusBadRequest, "un compte particulier n'a pas de collaborateurs")
 	}
 
 	var body inviterBody

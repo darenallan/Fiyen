@@ -1722,3 +1722,57 @@ tbody tr:last-child td { border-bottom: none; }
 .leaflet-container .leaflet-control-attribution a {
   color: var(--tx-clair);
 }
+
+/* ------------------------------- Facturation ------------------------------- */
+
+.recu-facture {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.recu-facture td { padding: 5px 0; }
+.recu-facture td:last-child { text-align: right; white-space: nowrap; }
+.recu-facture .attenue td { color: var(--tx-clair-muet, #55605a); }
+
+/* Le total ferme le tableau, en Baloo comme les grands chiffres du dashboard. */
+.recu-facture .recu-total td {
+  border-top: 2px solid var(--vert, #16332a);
+  padding-top: 10px;
+  font-family: 'Baloo 2', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.correction-poids {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--creme-2, #eae0c6);
+}
+.correction-poids input { display: block; margin-top: 4px; width: 120px; }
+.correction-poids .erreur { flex-basis: 100%; margin: 0; }
+
+/* Tarif au kilo par partenaire */
+.tarif-kg {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(220px, 1fr);
+  gap: 24px;
+  padding: 8px 4px;
+}
+.tarif-kg form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.tarif-kg input { display: block; margin-top: 4px; }
+.tarif-kg-apercu {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 0.85rem;
+  margin: 10px 0 0;
+}
+.tarif-kg-historique { list-style: none; margin: 8px 0 0; padding: 0; }
+.tarif-kg-historique li { padding: 6px 0; border-bottom: 1px dotted var(--creme-2, #eae0c6); }
+
+@media print {
+  .recu-facture .recu-total td { border-top-color: #000; }
+}

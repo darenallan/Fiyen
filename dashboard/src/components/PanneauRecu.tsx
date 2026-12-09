@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, ApiError, urlMediaPreuve } from '../api/client';
-import type { Preuve, Recu } from '../api/types';
+import type { Facturation, Preuve, Recu } from '../api/types';
 import type { Trajet } from './CarteTrajet';
 
 // Chargée à la demande : Leaflet pèse ~45 Ko compressés, inutiles tant
@@ -27,10 +27,12 @@ const ETAPES: Record<string, string> = {
   en_route: 'En route',
   livree: 'Livré',
   annulee: 'Annulée',
+  poids_corrige: 'Poids corrigé à la pesée',
 };
 
-function titreDocument(statut: string): string {
-  if (statut === 'livree') return 'Reçu de livraison';
+function titreDocument(statut: string, facture: boolean): string {
+  // Livrée avec un prix figé : c'est dû, le document est une facture.
+  if (statut === 'livree') return facture ? 'Facture' : 'Reçu de livraison';
   if (statut === 'annulee') return 'Course annulée';
   return 'Bon de course';
 }
@@ -55,12 +57,13 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
   const [erreurTrajet, setErreurTrajet] = useState<string | null>(null);
   const boite = useRef<HTMLDialogElement>(null);
 
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     api
       .get<Recu>(`/api/courses/${courseId}/recu`)
       .then(setRecu)
       .catch((err) => setErreur(err instanceof ApiError ? err.message : 'Lecture impossible'));
-  }, [courseId]);
+  }, [courseId, version]);
 
   async function basculerTrajet() {
     if (trajet) {
@@ -119,10 +122,15 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
             <header className="recu-entete">
               <div>
                 <p className="recu-compagnie">{recu.compagnie_nom}</p>
-                {recu.partenaire_nom && <p className="recu-partenaire">pour {recu.partenaire_nom}</p>}
+                {recu.partenaire_nom && (
+                  <p className="recu-partenaire">
+                    {recu.facturation ? 'Facturé à' : 'pour'} {recu.partenaire_nom}
+                  </p>
+                )}
+                {recu.partenaire_repere && <p className="attenue">{recu.partenaire_repere}</p>}
               </div>
               <div className="recu-reference">
-                <p className="surtitre">{titreDocument(recu.statut)}</p>
+                <p className="surtitre">{titreDocument(recu.statut, Boolean(recu.facturation))}</p>
                 <p className="recu-numero">{recu.numero}</p>
               </div>
             </header>
@@ -162,6 +170,15 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
                   </p>
                 )}
               </section>
+            )}
+
+            {recu.facturation && (
+              <BlocFacturation
+                courseId={courseId}
+                f={recu.facturation}
+                corrigeable={recu.statut !== 'annulee'}
+                onCorrige={() => setVersion((v) => v + 1)}
+              />
             )}
 
             {recu.preuve && <BlocPreuve courseId={courseId} preuve={recu.preuve} />}
@@ -210,8 +227,9 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
 
             <footer className="recu-pied">
               <p className="attenue">
-                Document émis le {horodatage(recu.emis_le)}. Aucun montant n’y figure : la
-                facturation est traitée à part.
+                Document émis le {horodatage(recu.emis_le)}.
+                {!recu.facturation &&
+                  ' Aucun montant n’y figure : aucun prix n’a été fixé pour cette course.'}
               </p>
             </footer>
           </article>
@@ -237,6 +255,110 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
         {recu && <button onClick={() => window.print()}>Imprimer</button>}
       </div>
     </dialog>
+  );
+}
+
+const fcfa = (n: number, devise = 'XOF') => `${n.toLocaleString('fr-FR')} ${devise === 'XOF' ? 'F CFA' : devise}`;
+const kg = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kg`;
+
+/**
+ * Le détail de ce qui est dû, et — au kilo — la correction du poids.
+ *
+ * C'est l'opérateur qui tient le ticket de pesée quand le livreur rentre :
+ * il saisit le poids réel, le serveur recalcule au prix du kilo **figé sur la
+ * course** et l'inscrit au journal. Le prix annoncé reste affiché à côté : un
+ * écart sans trace se conteste, un écart daté et signé beaucoup moins.
+ */
+function BlocFacturation({
+  courseId,
+  f,
+  corrigeable,
+  onCorrige,
+}: {
+  courseId: string;
+  f: Facturation;
+  corrigeable: boolean;
+  onCorrige: () => void;
+}) {
+  const [saisie, setSaisie] = useState('');
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const prix = (v: number) => fcfa(v, f.devise);
+  const poids = f.poids_constate_kg ?? f.poids_declare_kg;
+  const corrige = f.prix_final !== undefined && f.prix_estime !== undefined && f.prix_final !== f.prix_estime;
+
+  async function corriger() {
+    const v = Number(saisie.replace(',', '.'));
+    if (!Number.isFinite(v) || v <= 0) {
+      setErreur('Un poids en kilos, comme 12,5.');
+      return;
+    }
+    setErreur(null);
+    setEnCours(true);
+    try {
+      await api.patch(`/api/courses/${courseId}/poids`, { poids_kg: v });
+      setSaisie('');
+      onCorrige();
+    } catch (err) {
+      setErreur(err instanceof ApiError ? err.message : 'Correction impossible');
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  return (
+    <section className="recu-bloc">
+      <p className="surtitre">Facturation</p>
+      <table className="recu-facture">
+        <tbody>
+          {f.mode === 'poids' ? (
+            <>
+              {f.poids_declare_kg !== undefined && (
+                <tr><td>Poids déclaré à la commande</td><td>{kg(f.poids_declare_kg)}</td></tr>
+              )}
+              {f.poids_constate_kg !== undefined && (
+                <tr><td>Poids pesé au retrait</td><td>{kg(f.poids_constate_kg)}</td></tr>
+              )}
+              {f.prix_par_kg !== undefined && <tr><td>Prix du kilo</td><td>{prix(f.prix_par_kg)}</td></tr>}
+              {poids !== undefined && f.prix_par_kg !== undefined && (
+                <tr><td>Calcul</td><td>{kg(poids)} × {prix(f.prix_par_kg)}</td></tr>
+              )}
+            </>
+          ) : (
+            <tr>
+              <td>
+                Course
+                {f.distance_km !== undefined &&
+                  ` · environ ${f.distance_km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`}
+              </td>
+              <td>{prix(f.montant)}</td>
+            </tr>
+          )}
+          {corrige && (
+            <tr className="attenue"><td>Prix annoncé à la commande</td><td>{prix(f.prix_estime!)}</td></tr>
+          )}
+          <tr className="recu-total"><td>Total</td><td>{prix(f.montant)}</td></tr>
+        </tbody>
+      </table>
+
+      {f.mode === 'poids' && corrigeable && (
+        <div className="sans-impression correction-poids">
+          <label>
+            Poids pesé (kg)
+            <input
+              value={saisie}
+              onChange={(e) => setSaisie(e.target.value.replace(/[^\d.,]/g, ''))}
+              inputMode="decimal"
+              placeholder={poids !== undefined ? String(poids).replace('.', ',') : '10'}
+            />
+          </label>
+          <button className="secondaire" onClick={() => void corriger()} disabled={enCours || !saisie}>
+            {enCours ? 'Recalcul…' : 'Corriger et recalculer'}
+          </button>
+          {erreur && <p className="erreur">{erreur}</p>}
+        </div>
+      )}
+    </section>
   );
 }
 

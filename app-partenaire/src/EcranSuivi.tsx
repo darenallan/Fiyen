@@ -92,6 +92,10 @@ export function EcranSuivi({
   }, [commandeID, version]);
 
   // --- Carte ---
+  // Le conteneur n'est rendu qu'une fois la fiche chargée (écran d'attente
+  // avant) : un effet sans dépendance tournerait au premier rendu, ne
+  // trouverait pas le conteneur, et la carte ne se créerait jamais.
+  const fichePrete = commande !== null;
   useEffect(() => {
     if (carteRef.current || !conteneurRef.current) return;
 
@@ -119,7 +123,7 @@ export function EcranSuivi({
       carteRef.current = null;
       marqueurRef.current = null;
     };
-  }, []);
+  }, [fichePrete]);
 
   // Les deux extrémités de la course, posées dès que la fiche est connue.
   useEffect(() => {
@@ -338,7 +342,10 @@ export function EcranSuivi({
             const faite = !annulee && i < indexCourant;
             const courante = !annulee && i === indexCourant;
             return (
-              <li key={e.statut} className={faite ? 'faite' : courante ? 'courante' : ''}>
+              <li
+                key={e.statut}
+                className={`etape-ligne ${faite ? 'faite' : courante ? 'courante' : 'a-venir'}`}
+              >
                 <span className="etape-pastille">
                   {faite ? <IconeCheck className="icone-mini" /> : i + 1}
                 </span>

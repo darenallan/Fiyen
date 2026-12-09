@@ -65,9 +65,18 @@ func (d *Deps) RegisterCompagnie(c *fiber.Ctx) error {
 	defer tx.Rollback(ctx)
 
 	var compagnieID uuid.UUID
-	err = tx.QueryRow(ctx,
-		`INSERT INTO compagnies (nom) VALUES ($1) RETURNING id`,
-		body.NomCompagnie,
+	// Le code du lien public est tiré du nom (« fiyen-demo ») ; un homonyme
+	// reçoit un suffixe aléatoire plutôt qu'un refus d'inscription. Le lien
+	// reste fermé (`accepte_particuliers` faux) tant que la compagnie ne l'a
+	// pas ouvert depuis son dashboard.
+	code := CodePublicDepuisNom(body.NomCompagnie)
+	err = tx.QueryRow(ctx, `
+		INSERT INTO compagnies (nom, code_public)
+		VALUES ($1, CASE WHEN EXISTS (SELECT 1 FROM compagnies WHERE code_public = $2)
+		                 THEN $2 || '-' || left(md5(gen_random_uuid()::text), 4)
+		                 ELSE $2 END)
+		RETURNING id`,
+		body.NomCompagnie, code,
 	).Scan(&compagnieID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "création compagnie échouée")

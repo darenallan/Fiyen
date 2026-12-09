@@ -8,9 +8,12 @@ import {
   setOnUnauthorized,
   setToken,
   type Commande,
+  type Partenaire,
   type RolePartenaire,
 } from './api';
 import { Login } from './Login';
+import { AccueilPublic } from './AccueilPublic';
+import { codeCompagnieCourant } from './lienCompagnie';
 import { EcranCommandes } from './EcranCommandes';
 import { EcranCommander } from './EcranCommander';
 // Le suivi embarque Leaflet : chargé à la première ouverture d'une commande,
@@ -50,6 +53,10 @@ function App() {
   // Compteur de rechargement : un evenement l'incremente, ce qui fait
   // rejouer les listes sans que le hook connaisse leur contenu.
   const [version, setVersion] = useState(0);
+  // Code de la compagnie du lien ouvert par un particulier. Sans lui, c'est
+  // l'écran de connexion des entreprises, comme avant.
+  const [codeCompagnie] = useState(codeCompagnieCourant);
+  const [versConnexion, setVersConnexion] = useState(false);
 
   useEffect(() => {
     setOnUnauthorized(() => {
@@ -90,6 +97,12 @@ function App() {
     setVue({ nom: 'liste' });
   }
 
+  /** Inscription d'un particulier : il est venu pour commander, on y va. */
+  function inscrit() {
+    seConnecter();
+    setVue({ nom: 'commander' });
+  }
+
   function deconnecter() {
     void deconnexionServeur();
     setToken(null);
@@ -104,7 +117,23 @@ function App() {
     setOnglet('commandes');
   }
 
-  if (!connecte) return <Login onConnecte={seConnecter} />;
+  if (!connecte) {
+    if (codeCompagnie && !versConnexion) {
+      return (
+        <AccueilPublic
+          code={codeCompagnie}
+          onConnecte={inscrit}
+          onDejaUnCompte={() => setVersConnexion(true)}
+        />
+      );
+    }
+    return (
+      <Login
+        onConnecte={seConnecter}
+        onRetour={codeCompagnie ? () => setVersConnexion(false) : undefined}
+      />
+    );
+  }
 
   return <EspacePartenaire
     role={role}
@@ -142,15 +171,19 @@ function EspacePartenaire({
   // Fiche de l'entreprise : sert à pré-remplir le point de retrait, qui est
   // presque toujours la boutique elle-même. Une panne de lecture ne bloque
   // rien, le champ reste simplement vide.
-  const [fiche, setFiche] = useState<{ nom: string; repere?: string } | null>(null);
+  const [fiche, setFiche] = useState<Partenaire | null>(null);
   useEffect(() => {
     api.monPartenaire().then(setFiche).catch(() => setFiche(null));
   }, []);
+  // Un particulier n'a pas de boutique : son nom n'est pas une adresse de
+  // retrait, et il n'a ni équipe ni réglages d'entreprise.
+  const particulier = fiche?.type === 'particulier';
 
   return (
     <>
       {onglet === 'commandes' && vue.nom === 'liste' && (
         <EcranCommandes
+          particulier={particulier}
           version={version}
           onOuvrir={(id) => setVue({ nom: 'suivi', id })}
           onCommander={() => setVue({ nom: 'commander' })}
@@ -159,8 +192,9 @@ function EspacePartenaire({
 
       {onglet === 'commandes' && vue.nom === 'commander' && (
         <EcranCommander
-          adresseParDefaut={fiche?.nom ?? ''}
-          repereParDefaut={fiche?.repere ?? ''}
+          adresseParDefaut={particulier ? '' : (fiche?.nom ?? '')}
+          repereParDefaut={particulier ? '' : (fiche?.repere ?? '')}
+          prixParKg={fiche?.prix_par_kg}
           onEnvoyee={onEnvoyee}
         />
       )}
@@ -180,7 +214,7 @@ function EspacePartenaire({
         <EcranRecu commandeID={vue.id} onRetour={() => setVue({ nom: 'suivi', id: vue.id })} />
       )}
 
-      {onglet === 'profil' && <EcranProfil role={role} onDeconnexion={onDeconnexion} />}
+      {onglet === 'profil' && <EcranProfil role={role} particulier={particulier} onDeconnexion={onDeconnexion} />}
 
       <Annonces annonces={annonces} onEcarter={ecarter} />
 

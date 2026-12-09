@@ -1059,3 +1059,70 @@ button.bascule.active .bascule-pastille {
   font-size: 28px;
   color: var(--tx-clair);
 }
+
+/* --------------------------- Accueil particulier --------------------------- */
+
+/* Le geste unique de l'écran : plus haut que les autres boutons, et décollé
+   du bloc vert pour ne pas se lire comme sa légende. */
+.bouton-demander {
+  min-height: 68px;
+  font-size: 18px;
+  margin: var(--e-4) 0;
+}
+
+.etapes-accueil {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e-4);
+}
+
+.etapes-accueil li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.etapes-accueil p {
+  margin: 4px 0 0;
+}
+
+/* ------------------------------- Facturation ------------------------------- */
+
+.recu-facture {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.recu-facture td {
+  padding: 5px 0;
+}
+
+.recu-facture td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Le total ferme le tableau : trait au-dessus et chiffre en Baloo, comme les
+   grands chiffres du reste de l'application. */
+.recu-facture .recu-total td {
+  border-top: 2px solid var(--vert);
+  padding-top: 10px;
+  font-family: 'Baloo 2', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+@media print {
+  .recu-facture .recu-total td { border-top-color: #000; }
+}
+
+/* Liste d'étapes du suivi : la numérotation est portée par la pastille, celle
+   du navigateur ferait doublon (« 3. 3 »). */
+ol.etapes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
