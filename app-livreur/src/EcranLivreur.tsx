@@ -110,6 +110,12 @@ export function EcranLivreur({ onDeconnexion }: { onDeconnexion: () => void }) {
     else tracking.arreter();
   }, [enService]);
 
+  // GPS haute précision seulement quand le livreur porte une course.
+  const enCourse = livreur?.statut === 'en_course';
+  useEffect(() => {
+    trackingRef.current!.ajusterPrecision(enCourse);
+  }, [enCourse]);
+
   // Filet de sécurité : coupe le GPS et la socket si l'app est fermée/rechargée.
   useEffect(() => {
     const tracking = trackingRef.current!;

@@ -702,11 +702,27 @@ lancée avec `JWT_DUREE_MINUTES=1`.
 ## Contraintes réseau locales
 
 - Réseau mobile instable : mode dégradé côté app livreur — positions mises en cache localement (max 300) et rejouées à la reconnexion, reconnexion WebSocket en backoff exponentiel.
-- Économie de données : une position n'est pas renvoyée en dessous de **15 m** de déplacement, avec un envoi forcé toutes les 20 s pour maintenir la présence. Rafraîchissement des listes à 20 s, pas plus souvent.
+- Économie de données : une position n'est pas renvoyée en dessous d'un seuil de déplacement, avec un envoi forcé toutes les 20 s pour maintenir la présence. Rafraîchissement des listes à 20 s, pas plus souvent.
+- **GPS selon l'état du livreur** (app native `src/profilGps.ts`, PWA `TrackingLivreur.ajusterPrecision`) :
+
+  | | Disponible | En course |
+  | --- | --- | --- |
+  | Précision | équilibrée (réseau/wifi, ~100 m) | haute (GPS, ~10 m) |
+  | Capture (natif) | 10 s | 4 s |
+  | Seuil de déplacement | 50 m | 15 m |
+
+  En attente, la vue flotte n'a besoin que du quartier ; la puce GPS en
+  continu viderait la batterie d'un téléphone économique pour rien. Le seuil
+  suit la précision : en équilibrée, le bruit seul dépasse 15 m. **Contrainte**
+  gardée par `tests/profilGps.test.mjs` : en attente, un immobile doit être
+  retenu avant l'expiration de la présence (30 s) — à 15 s de capture, il ne
+  l'était qu'à 30 s et le livreur clignotait hors ligne. Le changement de
+  profil coupe puis relance la tâche : la documentation d'Expo ne dit pas ce
+  que fait un second démarrage sur une tâche active.
 
 ## Dette et points ouverts
 
-- **L'app Expo n'a jamais tourné sur un appareil.** Le bundle Android se construit et le manifeste natif est correct (permissions + `LocationTaskService` en `foregroundServiceType="location"`), mais le suivi en arrière-plan — sa seule raison d'être — n'est pas vérifié. Il faut un *development build* (`npx expo run:android`) ; ça ne marche pas dans Expo Go. À faire en priorité avant de s'appuyer dessus.
+- **L'app Expo n'a jamais tourné sur un appareil.** Le protocole d'essai est prêt : `app-livreur-mobile/ESSAI-TERRAIN.md` (8 essais, requêtes SQL de mesure, grille de résultats, réglages des gestionnaires de batterie Tecno/Itel/Infinix). Point à surveiller : le passage au profil « course » est déclenché par l'écran ; écran éteint, il peut attendre la prochaine ouverture de l'app (essai 4). Le bundle Android se construit et le manifeste natif est correct (permissions + `LocationTaskService` en `foregroundServiceType="location"`), mais le suivi en arrière-plan — sa seule raison d'être — n'est pas vérifié. Il faut un *development build* (`npx expo run:android`) ; ça ne marche pas dans Expo Go. À faire en priorité avant de s'appuyer dessus.
 - Depuis un téléphone, `localhost` ne désigne pas la machine de dev : renseigner l'IP LAN dans `EXPO_PUBLIC_API_URL` et l'ajouter à `CORS_ORIGINS`.
 - Jetons de design dupliqués dans 4 projets (voir ci-dessus).
 - **Les tuiles CARTO gratuites affichent un filigrane « API KEY REQUIRED »** (`basemaps.cartocdn.com`, utilisé par `CarteFlotte`, `CarteSuivi` et `CarteTrajet` — les 3 cartes du produit). Remarqué en vérifiant 5.7, pas introduit par ce point : CARTO semble avoir resserré l'usage anonyme de son offre gratuite. Les cartes restent fonctionnelles (marqueurs, tracé, zoom), seul le fond de carte porte le filigrane. À résoudre en obtenant une clé CARTO (ou en changeant de fournisseur de tuiles) avant un usage réel.

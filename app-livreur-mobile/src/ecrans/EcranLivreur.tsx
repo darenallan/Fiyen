@@ -79,12 +79,14 @@ export function EcranLivreur({ onDeconnexion }: { onDeconnexion: () => void }) {
   }, [rafraichir]);
 
   const enService = livreur !== null && livreur.statut !== 'offline';
+  const statutLivreur = livreur?.statut;
 
-  // Le suivi suit le statut serveur : actif dès que le livreur est en service.
+  // Le suivi suit le statut serveur : actif dès que le livreur est en service,
+  // en GPS haute précision seulement quand il porte une course (profilGps.ts).
   useEffect(() => {
     (async () => {
-      if (enService) {
-        const r = await demarrerSuivi();
+      if (enService && statutLivreur) {
+        const r = await demarrerSuivi(statutLivreur);
         if (!r.ok) {
           setAvertissement(
             r.raison === 'permission_arriere_plan_refusee'
@@ -101,7 +103,7 @@ export function EcranLivreur({ onDeconnexion }: { onDeconnexion: () => void }) {
       }
       setSuiviDemarre(await suiviActif());
     })();
-  }, [enService]);
+  }, [enService, statutLivreur]);
 
   async function basculerStatut() {
     if (!livreur) return;
