@@ -51,8 +51,12 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 - **Démarrer** : `./api`. Elle lit le port dans `PORT`, que Render fournit.
 - **Migrations** : `go run ./cmd/migrate` avec `DATABASE_URL` pointant sur la
   base en ligne. À lancer **avant** chaque mise en ligne qui en ajoute une
-  (15 migrations aujourd'hui, la dernière : `0015_particuliers_tarif_kg.sql`).
+  (16 migrations aujourd'hui, la dernière : `0016_telephone_chiffre.sql`).
   La première active PostGIS (`CREATE EXTENSION IF NOT EXISTS postgis`).
+- **Une seule fois, au passage à la version J2** : `go run ./cmd/rehash -simuler` puis
+  `go run ./cmd/rehash`, avec la même `CLE_TELEPHONE` que l'API et **avant** de
+  la redémarrer. Il convertit les anciens hashes de téléphone (≈ 16 s sur
+  12 cœurs). Sur une base neuve, il ne fait rien.
 - **Sondes** : `/health/live` (le processus tourne) pour la sonde de vie,
   `/health` (Postgres et Redis répondent) pour la disponibilité. Ne pas les
   inverser (voir `CLAUDE.md`).
@@ -75,6 +79,7 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 | `CORS_ORIGINS` | les 4 adresses HTTPS des interfaces, séparées par des virgules, sans `/` final |
 | `URL_PUBLIQUE` | `https://api.<domaine>` (c'est elle qui fabrique les liens de reçu WhatsApp) |
 | `EXPO_ACCESS_TOKEN` | vide tant que la sécurité push n'est pas activée sur Expo |
+| `CLE_TELEPHONE` | **secret des numéros** (`openssl rand -hex 32`), différent de `JWT_SECRET`. Le perdre rend tous les comptes introuvables : le noter dans le gestionnaire de mots de passe, à côté de la sauvegarde de la base. Ne jamais le changer sans plan de migration |
 | `PROXY_DE_CONFIANCE` | `1` : Render ajoute l'adresse du client à `X-Forwarded-For`. Sans ce réglage, le rate limiting compte tous les utilisateurs comme un seul |
 
 **Cookies** : aucun. Les sessions passent par un en-tête `Authorization`

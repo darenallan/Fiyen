@@ -185,7 +185,7 @@ func TestCommande_PrixFigeAuMomentDeLaCommande(t *testing.T) {
 	if code, _ := appeler(t, appC, "POST", "/api/dashboard/bareme", baremePaliers); code != 201 {
 		t.Fatal("publication")
 	}
-	telephone := "+2267" + strings.ReplaceAll(uuid.NewString(), "-", "")[:7]
+	telephone := testdb.TelephoneAleatoire()
 	code, cmd := appeler(t, appP, "POST", "/api/commandes/", `{"destinataire_nom":"Awa","destinataire_telephone":"`+telephone+`",
 		"adresse_depart":"Pharmacie","latitude_depart":12.3712,"longitude_depart":-1.5199,
 		"adresse_arrivee":"Ouaga 2000","latitude_arrivee":12.3176,"longitude_arrivee":-1.4932}`)

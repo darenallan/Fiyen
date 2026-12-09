@@ -47,7 +47,7 @@ func TestRechercheDestinataire_CloisonneeParCompagnie(t *testing.T) {
 	ctx := context.Background()
 
 	// Un vrai hash, pour passer par le même calcul que le handler.
-	telephone := "+2267" + uuid.NewString()[:7]
+	telephone := testdb.TelephoneAleatoire()
 	if _, err := pool.Exec(ctx, `UPDATE destinataires SET telephone_hash = $1 WHERE id = $2`,
 		util.HashTelephone(telephone), jeu.DestinataireID); err != nil {
 		t.Fatalf("préparation: %v", err)

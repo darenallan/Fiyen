@@ -513,6 +513,7 @@ goroutine, et une course y est invisible autrement.
 
 - TLS sur tous les échanges
 - `telephone_hash`, jamais le numéro en clair, transmis au client ou stocké en clair
+- **Numéros de téléphone** (`internal/util/telephone.go`) : normalisés en `+226XXXXXXXX` avant tout calcul ; `telephone_hash` = `v2:` + HMAC-SHA256 avec une clé dérivée de `CLE_TELEPHONE` (un SHA-256 nu se renverse en secondes sur 10⁸ numéros). Le numéro du **destinataire et du livreur** est aussi stocké **chiffré** (AES-256-GCM, `telephone_chiffre`, migration 0016) pour le futur relais d'appel/SMS — **jamais renvoyé par l'API, jamais donné au livreur** (décision du 09/12/2026). Les hashes d'avant (sans préfixe) sont convertis par `cmd/rehash` et, à défaut, à la connexion (`migrerHashHerite`, à retirer quand plus aucune ligne n'en porte). `seed-demo.mjs` recalcule le même HMAC en Node.
 - JWT courte durée + contrôle d'accès par rôle
 - Respect OWASP Top 10 sur toutes les API
 - Rate limiting sur les endpoints publics (auth, tracking, masquage) — `middleware.Limite` : compteurs **dans Redis** (communs aux instances, un préfixe par limiteur), clé = entrée la plus à **droite** de `X-Forwarded-For` quand `PROXY_DE_CONFIANCE=1` (Render), sinon l'adresse de connexion. Sans ce réglage derrière un proxy, tous les clients partagent un seul compteur.

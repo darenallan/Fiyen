@@ -123,7 +123,10 @@ func (d *Deps) RegisterParticulier(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "lien inconnu ou désactivé")
 	}
 
-	telephoneHash := util.HashTelephone(body.Telephone)
+	_, telephoneHash, errTel := hacherTelephone(body.Telephone)
+	if errTel != nil {
+		return errTel
+	}
 	mdpHash, err := util.HashMotDePasse(body.MotDePasse)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")

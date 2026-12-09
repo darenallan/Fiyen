@@ -82,7 +82,10 @@ func (d *Deps) CreerPartenaire(c *fiber.Ctx) error {
 		visibilite = models.VisibilitePersonnelle
 	}
 
-	telephoneHash := util.HashTelephone(body.Telephone)
+	_, telephoneHash, errTel := hacherTelephone(body.Telephone)
+	if errTel != nil {
+		return errTel
+	}
 	mdpHash, err := util.HashMotDePasse(body.MotDePasse)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
@@ -425,7 +428,10 @@ func (d *Deps) InviterCollaborateur(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "nom et telephone requis")
 	}
 
-	telephoneHash := util.HashTelephone(body.Telephone)
+	_, telephoneHash, errTel := hacherTelephone(body.Telephone)
+	if errTel != nil {
+		return errTel
+	}
 	ctx := c.Context()
 
 	var dejaPris bool
@@ -496,7 +502,10 @@ func (d *Deps) ActiverCollaborateur(c *fiber.Ctx) error {
 			"telephone, code et mot_de_passe (8+ caractères) requis")
 	}
 
-	telephoneHash := util.HashTelephone(body.Telephone)
+	_, telephoneHash, errTel := hacherTelephone(body.Telephone)
+	if errTel != nil {
+		return errTel
+	}
 	ctx := c.Context()
 
 	var (

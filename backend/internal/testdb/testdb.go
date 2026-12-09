@@ -18,6 +18,8 @@ package testdb
 
 import (
 	"context"
+	"crypto/rand"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,6 +29,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	"github.com/redis/go-redis/v9"
+
+	"fiyen-backend/internal/util"
 )
 
 // exigeIntegration rend l'absence de base ou de Redis fatale au lieu de
@@ -66,7 +70,25 @@ func Ouvrir(t *testing.T) *pgxpool.Pool {
 	}
 
 	t.Cleanup(pool.Close)
+
+	// Les handlers hachent et chiffrent les numéros : sans clé, ils paniquent.
+	// Une clé fixe propre aux tests, jamais celle du .env — un test ne doit pas
+	// dépendre d'un secret de développement, ni pouvoir le révéler.
+	if err := util.ConfigurerTelephone(cleTelephoneTest); err != nil {
+		t.Fatalf("clé téléphone de test: %v", err)
+	}
 	return pool
+}
+
+var cleTelephoneTest = []byte("cle-telephone-des-tests-32-octets!!")
+
+// TelephoneAleatoire rend un numéro burkinabè valide et propre au test, pour
+// qu'un décor ne heurte pas celui d'un autre test ni le jeu de démonstration.
+func TelephoneAleatoire() string {
+	var b [4]byte
+	_, _ = rand.Read(b[:])
+	n := (uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])) % 10_000_000
+	return fmt.Sprintf("+2267%07d", n)
 }
 
 // reglage lit un paramètre : l'environnement d'abord, le `.env` du backend

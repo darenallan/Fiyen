@@ -6,7 +6,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/util"
 )
 
 // RechercherDestinataireParTelephone (compagnie) — résout un numéro de téléphone en
@@ -23,7 +22,10 @@ func (d *Deps) RechercherDestinataireParTelephone(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusForbidden, "compte compagnie requis")
 	}
 
-	telephoneHash := util.HashTelephone(telephone)
+	_, telephoneHash, errTel := hacherTelephone(telephone)
+	if errTel != nil {
+		return errTel
+	}
 
 	// `destinataires` est commune à toute la plateforme, et son `nom` peut
 	// avoir été saisi par un partenaire d'une **autre** compagnie. Le rendre

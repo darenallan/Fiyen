@@ -188,13 +188,23 @@ func (d *Deps) CreerCoursePartenaire(c *fiber.Ctx) error {
 	// Destinataire : retrouvé par son numéro, créé s'il est nouveau. Le nom est
 	// rafraîchi au passage — c'est celui de la dernière commande qui fait foi,
 	// le partenaire ayant pu corriger une faute de frappe.
-	telephoneHash := util.HashTelephone(body.DestinataireTelephone)
+	normalise, telephoneHash, errTel := hacherTelephone(body.DestinataireTelephone)
+	if errTel != nil {
+		return errTel
+	}
+	// Le numéro chiffré est rafraîchi avec le nom. C'est lui que le relais
+	// d'appel et de SMS utilisera — jamais le livreur, qui ne le voit pas.
+	telephoneChiffre, errChiffre := util.ChiffrerTelephone(normalise)
+	if errChiffre != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
+	}
 	var destinataireID uuid.UUID
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO destinataires (nom, telephone_hash) VALUES ($1, $2)
-		ON CONFLICT (telephone_hash) DO UPDATE SET nom = EXCLUDED.nom
+		INSERT INTO destinataires (nom, telephone_hash, telephone_chiffre) VALUES ($1, $2, $3)
+		ON CONFLICT (telephone_hash) DO UPDATE
+		SET nom = EXCLUDED.nom, telephone_chiffre = EXCLUDED.telephone_chiffre
 		RETURNING id
-	`, body.DestinataireNom, telephoneHash).Scan(&destinataireID); err != nil {
+	`, body.DestinataireNom, telephoneHash, telephoneChiffre).Scan(&destinataireID); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "enregistrement du destinataire échoué")
 	}
 

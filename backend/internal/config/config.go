@@ -36,6 +36,11 @@ type Config struct {
 	// l'adresse du client à X-Forwarded-For. À laisser faux quand l'API est
 	// exposée directement — voir middleware.CleClient.
 	ProxyDeConfiance bool
+	// CleTelephone (64 caractères hex) : secret dont dérivent la clé de hachage
+	// et la clé de chiffrement des numéros (voir util.ConfigurerTelephone).
+	// La perdre rend introuvables tous les comptes : la sauvegarder hors du
+	// serveur, comme la base.
+	CleTelephone string
 }
 
 // secretExemple est la valeur de .env.example. Elle est publique : un serveur
@@ -69,6 +74,7 @@ func Load() *Config {
 
 	return &Config{
 		ProxyDeConfiance: os.Getenv("PROXY_DE_CONFIANCE") == "1",
+		CleTelephone:     mustEnv("CLE_TELEPHONE"),
 		Port:             getEnv("PORT", "8080"),
 		DatabaseURL:      mustEnv("DATABASE_URL"),
 		RedisAddr:        getEnv("REDIS_ADDR", "localhost:6379"),

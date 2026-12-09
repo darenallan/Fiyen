@@ -20,10 +20,17 @@ import (
 	"fiyen-backend/internal/models"
 	"fiyen-backend/internal/notifications"
 	"fiyen-backend/internal/tracking"
+	"fiyen-backend/internal/util"
 )
 
 func main() {
 	cfg := config.Load()
+
+	// Avant toute requête : sans clé, hacher un numéro panique plutôt que de
+	// retomber sur un hash sans secret.
+	if err := util.ConfigurerTelephoneHex(cfg.CleTelephone); err != nil {
+		log.Fatalf("CLE_TELEPHONE : %v", err)
+	}
 
 	ctx := context.Background()
 
