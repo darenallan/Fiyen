@@ -112,6 +112,8 @@ func evenementDeStatut(statut models.StatutCourse) notifications.Evenement {
 		return notifications.EvtCourseLivree
 	case models.CourseAnnulee:
 		return notifications.EvtCourseAnnulee
+	case models.CourseEchec:
+		return notifications.EvtCourseEchec
 	default:
 		// Un statut sans évènement correspondant ne peut pas être coupé par
 		// une préférence : il passera toujours. C'est le bon défaut — mieux

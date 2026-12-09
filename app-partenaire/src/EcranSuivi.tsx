@@ -302,7 +302,10 @@ export function EcranSuivi({
     );
   }
 
-  const annulee = commande.statut === 'annulee';
+  // Close sans livraison : annulée (par le partenaire avant assignation, ou
+  // par la compagnie ensuite) ou en échec de remise. Les étapes s'arrêtent.
+  const annulee = commande.statut === 'annulee' || commande.statut === 'echec_livraison';
+  const echec = commande.statut === 'echec_livraison';
   const indexCourant = ETAPES.findIndex((e) => e.statut === commande.statut);
 
   return (
@@ -314,12 +317,25 @@ export function EcranSuivi({
 
       <div className="heros">
         <p className="surtitre">{commande.numero}</p>
-        <h1>{annulee ? 'Commande annulée' : ETAPES[indexCourant]?.libelle ?? commande.statut}</h1>
+        <h1>
+          {echec
+            ? 'Livraison non aboutie'
+            : annulee
+              ? 'Commande annulée'
+              : ETAPES[indexCourant]?.libelle ?? commande.statut}
+        </h1>
         <p className="heros-sous">
-          {annulee
-            ? 'Cette commande a été retirée avant prise en charge.'
-            : ETAPES[indexCourant]?.explication}
+          {echec
+            ? 'Le colis n’a pas pu être remis. Votre compagnie vous recontactera pour la suite.'
+            : annulee
+              ? 'Cette commande ne sera pas livrée.'
+              : ETAPES[indexCourant]?.explication}
         </p>
+        {commande.motif_cloture && (
+          <p className="heros-sous">
+            <strong>Motif :</strong> {commande.motif_cloture}
+          </p>
+        )}
       </div>
 
       {erreur && (

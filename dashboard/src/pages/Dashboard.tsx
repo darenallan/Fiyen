@@ -11,6 +11,7 @@ const LIBELLES_COURSES: Record<string, string> = {
   en_route: 'En route',
   livree: 'Livrées',
   annulee: 'Annulées',
+  echec_livraison: 'Échecs',
 };
 
 const LIBELLES_LIVREURS: Record<string, string> = {
@@ -144,6 +145,7 @@ export function Dashboard() {
               { libelle: 'En cours', valeur: (stats.courses_par_statut.assignee ?? 0) + (stats.courses_par_statut.recuperee ?? 0) + (stats.courses_par_statut.en_route ?? 0), couleur: '#c4451a' },
               { libelle: 'Livrées', valeur: stats.courses_par_statut.livree ?? 0, couleur: '#12805a' },
               { libelle: 'Annulées', valeur: stats.courses_par_statut.annulee ?? 0, couleur: '#c8352f' },
+              { libelle: 'Échecs', valeur: stats.courses_par_statut.echec_livraison ?? 0, couleur: '#8a6114' },
             ]}
           />
         )}

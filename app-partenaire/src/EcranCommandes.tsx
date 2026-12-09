@@ -11,6 +11,7 @@ const LIBELLES: Record<StatutCourse, string> = {
   en_route: 'En route',
   livree: 'Livrée',
   annulee: 'Annulée',
+  echec_livraison: 'Échec de livraison',
 };
 
 /** Les statuts qui demandent encore quelque chose, par opposition à l'archive. */

@@ -85,9 +85,9 @@ export function reinitialiserDemo() {
 /** Mêmes transitions que le backend (internal/models.TransitionValide). */
 const TRANSITIONS: Partial<Record<StatutCourse, StatutCourse[]>> = {
   en_attente: ['assignee', 'annulee'],
-  assignee: ['recuperee', 'annulee'],
-  recuperee: ['en_route', 'annulee'],
-  en_route: ['livree'],
+  assignee: ['recuperee', 'annulee', 'en_attente'],
+  recuperee: ['en_route', 'annulee', 'echec_livraison'],
+  en_route: ['livree', 'echec_livraison'],
 };
 
 const ACTIVES: StatutCourse[] = ['assignee', 'recuperee', 'en_route'];
@@ -173,7 +173,7 @@ function sessionDe(courseId: string): SessionMasquage {
     course_id: courseId,
     expire_at: new Date(Date.now() + 3_600_000).toISOString(),
     role: 'livreur',
-    active: course.statut !== 'livree' && course.statut !== 'annulee',
+    active: ACTIVES.includes(course.statut),
   };
 }
 

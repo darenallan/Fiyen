@@ -33,6 +33,7 @@ const LIBELLES: Record<EvenementCourse['statut'], string | null> = {
   en_route: 'Le livreur est en route',
   livree: 'Livraison effectuée',
   annulee: 'Commande annulée',
+  echec_livraison: 'La livraison n’a pas pu avoir lieu',
 };
 
 export function useEvenements(onChangement?: () => void) {

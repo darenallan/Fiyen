@@ -26,7 +26,8 @@ export type StatutCourse =
   | 'recuperee'
   | 'en_route'
   | 'livree'
-  | 'annulee';
+  | 'annulee'
+  | 'echec_livraison';
 
 export type RolePartenaire = 'partenaire' | 'collaborateur';
 
@@ -35,6 +36,8 @@ export interface Commande {
   /** Numéro court dictable au téléphone, « FY-1042 ». */
   numero: string;
   statut: StatutCourse;
+  /** Pourquoi la compagnie a annulé, ou pourquoi la remise a échoué. */
+  motif_cloture?: string;
   adresse_depart: string;
   repere_depart?: string;
   adresse_arrivee: string;
@@ -204,6 +207,7 @@ export interface Facturation {
 export interface Recu {
   numero: string;
   statut: StatutCourse;
+  motif_cloture?: string;
   compagnie_nom: string;
   partenaire_nom?: string;
   partenaire_type?: 'entreprise' | 'particulier';

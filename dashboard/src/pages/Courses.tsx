@@ -2,6 +2,24 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client';
 import type { Course, Livreur } from '../api/types';
 import { PanneauRecu } from '../components/PanneauRecu';
+import { DialogueMotif } from '../components/DialogueMotif';
+
+/** Motifs proposés en un clic ; le texte reste libre. */
+const MOTIFS_ANNULATION = [
+  'Demande du client',
+  'Destinataire injoignable',
+  'Colis non prêt au retrait',
+  'Doublon',
+];
+const MOTIFS_ECHEC = [
+  'Destinataire absent',
+  'Adresse introuvable',
+  'Colis refusé',
+  'Destinataire injoignable',
+];
+
+/** Statuts où l'on peut encore changer de livreur : le colis n'est pas parti. */
+const ASSIGNABLES = ['en_attente', 'assignee'];
 
 const LIBELLES_STATUT: Record<string, string> = {
   en_attente: 'En attente',
@@ -10,6 +28,7 @@ const LIBELLES_STATUT: Record<string, string> = {
   en_route: 'En route',
   livree: 'Livrée',
   annulee: 'Annulée',
+  echec_livraison: 'Échec de livraison',
 };
 
 export function Courses() {
@@ -30,6 +49,7 @@ export function Courses() {
   // Course dont le reçu est ouvert. Une seule à la fois : le document
   // s'imprime, et deux reçus superposés sortiraient tous les deux.
   const [recuOuvert, setRecuOuvert] = useState<string | null>(null);
+  const [dialogue, setDialogue] = useState<{ action: 'annuler' | 'echec'; course: Course } | null>(null);
 
   async function chargerCourses() {
     setChargement(true);
@@ -88,16 +108,41 @@ export function Courses() {
     }
   }
 
+  async function rafraichirTout() {
+    await chargerCourses();
+    await chargerLivreursDispo();
+  }
+
   async function assigner(courseId: string) {
     const livreurId = assignationsEnCours[courseId];
     if (!livreurId) return;
     try {
+      // Sur une course déjà assignée, le serveur réassigne en une seule
+      // opération : l'ancien livreur redevient disponible et est prévenu.
       await api.patch(`/api/courses/${courseId}/assigner`, { livreur_id: livreurId });
-      await chargerCourses();
-      await chargerLivreursDispo();
+      setAssignationsEnCours((prev) => ({ ...prev, [courseId]: '' }));
+      await rafraichirTout();
     } catch (err) {
       setErreur(err instanceof ApiError ? err.message : 'Assignation impossible');
     }
+  }
+
+  async function retirerLivreur(courseId: string) {
+    // Pas de motif exigé : le retrait remet la course dans la file, il ne la
+    // clôt pas. Une confirmation suffit — le livreur est prévenu aussitôt.
+    if (!window.confirm('Retirer le livreur ? La course revient en attente et il en est prévenu.')) return;
+    try {
+      await api.post(`/api/courses/${courseId}/retirer-livreur`);
+      await rafraichirTout();
+    } catch (err) {
+      setErreur(err instanceof ApiError ? err.message : 'Retrait impossible');
+    }
+  }
+
+  async function cloturer(action: 'annuler' | 'echec', courseId: string, motif: string) {
+    // L'erreur remonte au dialogue, qui l'affiche sans se fermer.
+    await api.post(`/api/courses/${courseId}/${action}`, { motif });
+    await rafraichirTout();
   }
 
   // Filtrage en mémoire : la liste est déjà chargée, inutile de resolliciter l'API
@@ -192,7 +237,7 @@ export function Courses() {
                 <th>Trajet</th>
                 <th>Statut</th>
                 <th>Créée le</th>
-                <th>Assignation</th>
+                <th>Actions</th>
                 <th>Reçu</th>
               </tr>
             </thead>
@@ -207,7 +252,8 @@ export function Courses() {
                   </td>
                   <td>{new Date(c.created_at).toLocaleString('fr-FR')}</td>
                   <td>
-                    {c.statut === 'en_attente' ? (
+                    <div className="actions-course">
+                    {ASSIGNABLES.includes(c.statut) && (
                       <div style={{ display: 'flex', gap: 6 }}>
                         <select
                           value={assignationsEnCours[c.id] ?? ''}
@@ -215,7 +261,9 @@ export function Courses() {
                             setAssignationsEnCours((prev) => ({ ...prev, [c.id]: e.target.value }))
                           }
                         >
-                          <option value="">Choisir un livreur…</option>
+                          <option value="">
+                            {c.statut === 'assignee' ? 'Changer de livreur…' : 'Choisir un livreur…'}
+                          </option>
                           {livreursDispo.map((l) => (
                             <option key={l.id} value={l.id}>
                               {l.nom}
@@ -227,12 +275,28 @@ export function Courses() {
                           disabled={!assignationsEnCours[c.id]}
                           onClick={() => assigner(c.id)}
                         >
-                          Assigner
+                          {c.statut === 'assignee' ? 'Réassigner' : 'Assigner'}
                         </button>
                       </div>
-                    ) : (
-                      '—'
                     )}
+                    {c.statut === 'assignee' && (
+                      <button className="lien" onClick={() => retirerLivreur(c.id)}>
+                        Retirer le livreur
+                      </button>
+                    )}
+                    {['en_attente', 'assignee', 'recuperee'].includes(c.statut) && (
+                      <button className="lien" onClick={() => setDialogue({ action: 'annuler', course: c })}>
+                        Annuler
+                      </button>
+                    )}
+                    {['recuperee', 'en_route'].includes(c.statut) && (
+                      <button className="lien" onClick={() => setDialogue({ action: 'echec', course: c })}>
+                        Déclarer un échec
+                      </button>
+                    )}
+                    {c.motif_cloture && <span className="motif-cloture">Motif : {c.motif_cloture}</span>}
+                    {c.statut === 'livree' && '—'}
+                    </div>
                   </td>
                   <td>
                     {/* Disponible à tout statut : avant la livraison le
@@ -251,6 +315,21 @@ export function Courses() {
 
       {recuOuvert && (
         <PanneauRecu courseId={recuOuvert} onFermer={() => setRecuOuvert(null)} />
+      )}
+
+      {dialogue && (
+        <DialogueMotif
+          titre={dialogue.action === 'annuler' ? 'Annuler la course' : 'Déclarer un échec de livraison'}
+          explication={
+            dialogue.action === 'annuler'
+              ? 'La course est close. Si un livreur la portait, il redevient disponible et en est prévenu.'
+              : 'La remise n’a pas eu lieu. Le colis reste à organiser avec le client : retour ou nouvelle course.'
+          }
+          motifsCourants={dialogue.action === 'annuler' ? MOTIFS_ANNULATION : MOTIFS_ECHEC}
+          libelleConfirmer={dialogue.action === 'annuler' ? 'Annuler la course' : 'Déclarer l’échec'}
+          onConfirmer={(motif) => cloturer(dialogue.action, dialogue.course.id, motif)}
+          onFermer={() => setDialogue(null)}
+        />
       )}
     </div>
   );

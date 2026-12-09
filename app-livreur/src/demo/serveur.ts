@@ -104,11 +104,12 @@ function position(): [number, number] {
 
 const TRANSITIONS: Record<StatutCourse, StatutCourse[]> = {
   en_attente: ['assignee', 'annulee'],
-  assignee: ['recuperee', 'annulee'],
-  recuperee: ['en_route', 'annulee'],
-  en_route: ['livree'],
+  assignee: ['recuperee', 'annulee', 'en_attente'],
+  recuperee: ['en_route', 'annulee', 'echec_livraison'],
+  en_route: ['livree', 'echec_livraison'],
   livree: [],
   annulee: [],
+  echec_livraison: [],
 };
 
 function majStatutLivreur() {

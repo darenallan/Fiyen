@@ -69,12 +69,15 @@ type CoursePartenaire struct {
 	DistanceEstimeeM *int    `json:"distance_estimee_m,omitempty"`
 	// Facturation au poids. PrixFinal n'existe que si le poids a été corrigé
 	// au retrait : c'est alors lui, et non PrixEstime, qui sera facturé.
-	PoidsDeclareKg  *float64  `json:"poids_declare_kg,omitempty"`
-	PoidsConstateKg *float64  `json:"poids_constate_kg,omitempty"`
-	PrixParKg       *int      `json:"prix_par_kg,omitempty"`
-	PrixFinal       *int      `json:"prix_final,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	PoidsDeclareKg  *float64 `json:"poids_declare_kg,omitempty"`
+	PoidsConstateKg *float64 `json:"poids_constate_kg,omitempty"`
+	PrixParKg       *int     `json:"prix_par_kg,omitempty"`
+	PrixFinal       *int     `json:"prix_final,omitempty"`
+	// MotifCloture : pourquoi la compagnie a annulé, ou pourquoi la remise a
+	// échoué. C'est la première question du partenaire devant ces statuts.
+	MotifCloture *string   `json:"motif_cloture,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 type creerCoursePartenaireBody struct {
@@ -299,7 +302,7 @@ const requeteCoursesPartenaire = `
 	       u.nom,
 	       co.prix_estime, COALESCE(bl.devise, tp.devise), co.distance_estimee_m,
 	       co.poids_declare_kg::float8, co.poids_constate_kg::float8,
-	       co.prix_par_kg, co.prix_final,
+	       co.prix_par_kg, co.prix_final, co.motif_cloture,
 	       co.created_at, co.updated_at
 	FROM courses co
 	JOIN destinataires cl ON cl.id = co.destinataire_id
@@ -316,7 +319,7 @@ func scannerCoursePartenaire(rows pgx.Rows) (CoursePartenaire, error) {
 		&c.DescriptionColis, &c.Instructions, &c.DestinataireNom,
 		&c.LatitudeDepart, &c.LongitudeDepart, &c.LatitudeArrivee, &c.LongitudeArrivee,
 		&c.CreeParNom, &c.PrixEstime, &c.Devise, &c.DistanceEstimeeM,
-		&c.PoidsDeclareKg, &c.PoidsConstateKg, &c.PrixParKg, &c.PrixFinal,
+		&c.PoidsDeclareKg, &c.PoidsConstateKg, &c.PrixParKg, &c.PrixFinal, &c.MotifCloture,
 		&c.CreatedAt, &c.UpdatedAt)
 	c.Numero = FormaterNumero(numero)
 	return c, err

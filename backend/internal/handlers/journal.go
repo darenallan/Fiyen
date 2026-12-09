@@ -28,6 +28,11 @@ const (
 	EvtJournalEnRoute   = "en_route"
 	EvtJournalLivree    = "livree"
 	EvtJournalAnnulee   = "annulee"
+	EvtJournalEchec     = "echec_livraison"
+	// EvtJournalLivreurRetire : la compagnie a repris la course au livreur
+	// avant récupération. Les détails disent lequel — la course, elle, ne
+	// porte plus que le livreur courant.
+	EvtJournalLivreurRetire = "livreur_retire"
 )
 
 // EvenementJournal est une ligne du journal telle qu'on la relit.

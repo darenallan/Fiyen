@@ -1776,3 +1776,69 @@ tbody tr:last-child td { border-bottom: none; }
 @media print {
   .recu-facture .recu-total td { border-top-color: #000; }
 }
+
+/* ------------------------- Cycle de vie d'une course ---------------------- */
+
+/* Actions d'une ligne : assignation en tête, liens dessous. Le passage à la
+   ligne évite qu'une cellule étroite pousse le tableau hors de l'écran. */
+.actions-course {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.actions-course > div {
+  flex-basis: 100%;
+}
+
+.motif-cloture {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--tx-clair-muet);
+}
+
+/* Échec : rust, mais en variante lisible sur crème — la teinte de la maquette
+   ne tient pas le contraste comme texte. Le libellé dit l'état, la couleur
+   ne fait que l'appuyer. */
+.badge.echec_livraison {
+  background: rgba(217, 88, 31, 0.15);
+  color: var(--rust-texte-sombre);
+}
+
+.dialogue-motif {
+  max-width: 520px;
+}
+
+.dialogue-motif h2 {
+  margin: 0 0 6px;
+}
+
+.motifs-courants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.motifs-courants button {
+  width: auto;
+  min-height: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* Le motif choisi porte un trait, pas seulement une teinte. */
+.motifs-courants button.choisi {
+  outline: 2px solid var(--vert);
+  outline-offset: 1px;
+  font-weight: 700;
+}
+
+.dialogue-motif textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  resize: vertical;
+  font: inherit;
+}

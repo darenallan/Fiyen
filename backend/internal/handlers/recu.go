@@ -78,6 +78,11 @@ type Recu struct {
 	// dire quand.
 	Journal []EvenementJournal `json:"journal"`
 
+	// MotifCloture : pourquoi la course s'est close sans livraison (annulation
+	// par la compagnie, échec). Absent sinon. Jamais rendu sur la page publique
+	// partagée : c'est un texte libre, écrit pour le partenaire.
+	MotifCloture *string `json:"motif_cloture,omitempty"`
+
 	// Preuve est absente tant que le livreur n'a rien déposé — et elle peut le
 	// rester : la remise n'est pas conditionnée à une signature. L'image ne
 	// voyage pas ici (voir `LireMediaPreuve`), seulement de quoi savoir qu'elle
@@ -113,7 +118,7 @@ func (d *Deps) chargerRecu(c *fiber.Ctx, courseID uuid.UUID, avecLivreur bool) (
 		       co.adresse_arrivee, co.repere_arrivee,
 		       co.description_colis, co.instructions,
 		       u.nom, l.nom,
-		       co.created_at,
+		       co.created_at, co.motif_cloture,
 		       co.poids_declare_kg::float8, co.poids_constate_kg::float8,
 		       co.prix_par_kg, co.prix_estime, co.prix_final,
 		       co.distance_estimee_m, COALESCE(tp.devise, bl.devise)
@@ -134,7 +139,7 @@ func (d *Deps) chargerRecu(c *fiber.Ctx, courseID uuid.UUID, avecLivreur bool) (
 		&r.AdresseArrivee, &r.RepereArrivee,
 		&r.DescriptionColis, &r.Instructions,
 		&r.CreeParNom, &r.LivreurNom,
-		&r.CreeLe,
+		&r.CreeLe, &r.MotifCloture,
 		&f.PoidsDeclareKg, &f.PoidsConstateKg,
 		&f.PrixParKg, &f.PrixEstime, &f.PrixFinal,
 		&distM, &devise,
@@ -159,6 +164,9 @@ func (d *Deps) chargerRecu(c *fiber.Ctx, courseID uuid.UUID, avecLivreur bool) (
 	journal, err := d.LireJournal(ctx, courseID)
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusInternalServerError, "lecture du journal échouée")
+	}
+	if !avecLivreur {
+		journal = journalSansLivreur(journal)
 	}
 	r.Journal = journal
 
@@ -279,4 +287,31 @@ func (d *Deps) RecuCommande(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(recu)
+}
+
+// journalSansLivreur prépare le journal pour qui ne doit pas identifier le
+// livreur (partenaire, page publique). Deux portes s'y ouvraient :
+//
+//   - l'auteur d'une étape que le livreur fait lui-même (« colis récupéré »,
+//     « livré », « échec ») est son propre compte, donc son nom ;
+//   - les détails d'une assignation portent son identifiant, et ceux d'une
+//     réassignation celui du livreur remplacé.
+//
+// Les détails sont donc réduits à une liste blanche — le motif, écrit pour
+// le partenaire — plutôt qu'expurgés d'une liste noire : un détail ajouté
+// plus tard au journal resterait sinon visible par défaut.
+func journalSansLivreur(journal []EvenementJournal) []EvenementJournal {
+	propre := make([]EvenementJournal, len(journal))
+	for i, e := range journal {
+		if e.AuteurRole != nil && *e.AuteurRole == string(models.RoleLivreur) {
+			e.AuteurNom = nil
+		}
+		var details map[string]string
+		if motif, ok := e.Details["motif"]; ok {
+			details = map[string]string{"motif": motif}
+		}
+		e.Details = details
+		propre[i] = e
+	}
+	return propre
 }

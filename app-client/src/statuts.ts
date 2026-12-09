@@ -28,6 +28,7 @@ export const TITRES: Record<StatutCourse, string> = {
   en_route: 'Votre colis arrive',
   livree: 'Colis livré',
   annulee: 'Commande annulée',
+  echec_livraison: 'Livraison non aboutie',
 };
 
 /** Ce que le client doit comprendre en une phrase, sans avoir à déduire. */
@@ -38,7 +39,13 @@ export const EXPLICATIONS: Record<StatutCourse, string> = {
   en_route: 'Suivez sa position en direct ci-dessous.',
   livree: 'Livraison terminée. Merci !',
   annulee: 'Cette commande a été annulée.',
+  echec_livraison: 'La remise n’a pas pu avoir lieu. L’expéditeur vous recontactera.',
 };
+
+/** Close sans livraison : ni barre de progression ni étapes à afficher. */
+export function estCloseSansLivraison(statut: StatutCourse): boolean {
+  return statut === 'annulee' || statut === 'echec_livraison';
+}
 
 export function indexEtape(statut: StatutCourse): number {
   const i = ETAPES.findIndex((e) => e.statut === statut);

@@ -25,17 +25,19 @@ import {
   TITRES,
   indexEtape,
   progression,
+  estCloseSansLivraison,
 } from './statuts';
 
 function libelleBadge(statut: StatutCourse): { texte: string; classe: string } {
   if (statut === 'livree') return { texte: 'Livrée', classe: 'succes' };
   if (statut === 'annulee') return { texte: 'Annulée', classe: 'erreur' };
+  if (statut === 'echec_livraison') return { texte: 'Non aboutie', classe: 'erreur' };
   if (statut === 'en_attente') return { texte: 'En attente', classe: '' };
   return { texte: 'En cours', classe: 'actif' };
 }
 
 function Etapes({ course }: { course: Course }) {
-  if (course.statut === 'annulee') return null;
+  if (estCloseSansLivraison(course.statut)) return null;
   const indexCourant = ETAPES.findIndex((e) => e.statut === course.statut);
 
   const heure = new Date(course.updated_at).toLocaleTimeString('fr-FR', {
@@ -179,7 +181,7 @@ export function EcranClient({ onDeconnexion }: { onDeconnexion: () => void }) {
                   <h1 style={{ marginTop: 16 }}>{TITRES[courseActive.statut]}</h1>
                   <p className="sous">{EXPLICATIONS[courseActive.statut]}</p>
 
-                  {courseActive.statut !== 'annulee' && (
+                  {!estCloseSansLivraison(courseActive.statut) && (
                     <>
                       <Route progression={progression(courseActive.statut)} />
                       <div className="heros-progres">

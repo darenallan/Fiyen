@@ -18,7 +18,8 @@ export type StatutCourse =
   | 'recuperee'
   | 'en_route'
   | 'livree'
-  | 'annulee';
+  | 'annulee'
+  | 'echec_livraison';
 
 export interface Course {
   id: string;
@@ -241,7 +242,7 @@ export function decodeRole(jwt: string): string | null {
 // --- Suivi public par lien (sans compte) ---
 
 export interface EtapeSuivi {
-  type: 'creee' | 'assignee' | 'recuperee' | 'en_route' | 'livree' | 'annulee';
+  type: 'creee' | 'assignee' | 'recuperee' | 'en_route' | 'livree' | 'annulee' | 'echec_livraison';
   horodatage: string;
 }
 

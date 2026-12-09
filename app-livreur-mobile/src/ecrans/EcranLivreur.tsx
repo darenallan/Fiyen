@@ -19,6 +19,7 @@ const LIBELLES_COURSE: Record<StatutCourse, string> = {
   en_route: 'En livraison',
   livree: 'Livrée',
   annulee: 'Annulée',
+  echec_livraison: 'Échec de livraison',
 };
 
 const ETAPE_SUIVANTE: Partial<Record<StatutCourse, { statut: StatutCourse; libelle: string }>> = {

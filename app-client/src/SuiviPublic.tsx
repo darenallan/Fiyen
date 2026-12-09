@@ -17,6 +17,7 @@ import {
   TITRES,
   indexEtape,
   progression,
+  estCloseSansLivraison,
 } from './statuts';
 
 const CarteSuivi = lazy(() => import('./CarteSuivi').then((m) => ({ default: m.CarteSuivi })));
@@ -40,7 +41,7 @@ function heure(iso: string): string {
 }
 
 function Etapes({ suivi }: { suivi: Suivi }) {
-  if (suivi.statut === 'annulee') return null;
+  if (estCloseSansLivraison(suivi.statut)) return null;
   const indexCourant = indexEtape(suivi.statut);
   // Une étape peut avoir été franchie plusieurs fois au journal (rare) : la
   // dernière fait foi.
@@ -162,7 +163,7 @@ export function SuiviPublic({ jeton }: { jeton: string }) {
             <h1 style={{ marginTop: 16 }}>{TITRES[suivi.statut]}</h1>
             <p className="sous">{EXPLICATIONS[suivi.statut]}</p>
 
-            {suivi.statut !== 'annulee' && (
+            {!estCloseSansLivraison(suivi.statut) && (
               <>
                 <Route progression={progression(suivi.statut)} />
                 <div className="heros-progres">

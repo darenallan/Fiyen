@@ -87,8 +87,13 @@ func (d *Deps) chargerTrajet(ctx context.Context, courseID uuid.UUID) (*Trajet, 
 	rows, err := d.DB.Query(ctx, `
 		WITH bornes AS (
 			SELECT
-				MIN(created_at) FILTER (WHERE type = $2) AS debut,
-				MAX(created_at) FILTER (WHERE type IN ($3, $4)) AS fin
+				-- La **dernière** assignation : après une réassignation, c'est
+				-- celle du livreur courant, le seul dont on filtre les traces.
+				-- Prendre la première ferait remonter le tracé au temps où
+				-- l'ancien livreur portait la course, avec les positions du
+				-- nouveau — un trajet qui n'a jamais eu lieu.
+				MAX(created_at) FILTER (WHERE type = $2) AS debut,
+				MAX(created_at) FILTER (WHERE type IN ($3, $4, $6)) AS fin
 			FROM evenements_course WHERE course_id = $1
 		)
 		SELECT ST_Y(tp.position::geometry), ST_X(tp.position::geometry), tp.horodatage
@@ -98,7 +103,7 @@ func (d *Deps) chargerTrajet(ctx context.Context, courseID uuid.UUID) (*Trajet, 
 		  AND tp.horodatage >= b.debut
 		  AND tp.horodatage <= COALESCE(b.fin, now())
 		ORDER BY tp.horodatage ASC
-	`, courseID, EvtJournalAssignee, EvtJournalLivree, EvtJournalAnnulee, *livreurID)
+	`, courseID, EvtJournalAssignee, EvtJournalLivree, EvtJournalAnnulee, *livreurID, EvtJournalEchec)
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusInternalServerError, "lecture du trajet échouée")
 	}

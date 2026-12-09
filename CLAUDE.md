@@ -36,7 +36,7 @@ Le barème précis n'est pas encore fixé — ne pas coder de valeurs en dur. Ta
 | 4 | Masquage du numéro (aucun numéro réel échangé) | ✅ chat texte ; voix WebRTC et repli PSTN non faits |
 | 5 | Dashboard compagnie : flotte temps réel, livreurs, stats | ✅ |
 
-Statuts de course : `en_attente → assignee → recuperee → en_route → livree`, plus `annulee` avant `en_route`. Les transitions invalides sont rejetées côté backend (`internal/models.TransitionValide`).
+Statuts de course : `en_attente → assignee → recuperee → en_route → livree`, plus deux clôtures sans livraison — `annulee` (jusqu'à `recuperee`) et `echec_livraison` (depuis `recuperee` ou `en_route`). Les transitions invalides sont rejetées côté backend (`internal/models.TransitionValide`), et **qui** peut demander laquelle est fixé par `TransitionPourRole` — voir « Cycle de vie d'une course ».
 
 Hors périmètre V1 (Phase 2+) : paiement intégré (mobile money), attribution automatique intelligente, notation, API publique.
 
@@ -277,6 +277,51 @@ annonce les changements de statut de ses commandes.
   refusée (elle viderait la table) et retombe sur 90. Le journal et les preuves
   ne sont pas purgés. Le rejeu d'un trajet de plus de 90 jours n'a donc plus de
   points.
+
+## Cycle de vie d'une course
+
+`TransitionPourRole(role, de, vers)` est la seule table de droits ; tout
+handler qui change un statut la consulte.
+
+| Rôle | Peut demander |
+| --- | --- |
+| livreur | `recuperee`, `en_route`, `livree`, `echec_livraison` |
+| compagnie | `assignee` (dont réassignation), `annulee`, retour `en_attente` (retrait du livreur), `echec_livraison` |
+| partenaire / collaborateur | `annulee`, **seulement** depuis `en_attente` |
+
+Routes compagnie : `POST /api/courses/:id/annuler`, `/echec`,
+`/retirer-livreur` (corps `{motif}`), et `PATCH …/assigner` qui réassigne
+désormais une course `assignee`. Côté livreur, l'échec passe par le même
+`PATCH …/statut` que le reste, avec un `motif`.
+
+- **Motif obligatoire** (300 caractères au plus) pour annuler, retirer ou
+  déclarer un échec : la compagnie doit pouvoir répondre « pourquoi ? » à son
+  client. Il est stocké dans `courses.motif_cloture` et recopié au journal.
+- **La réassignation n'est possible qu'avant `recuperee`** : une fois le colis
+  en main, changer de livreur ne déplace pas le colis. Le livreur évincé est
+  **libéré** (`en_course → dispo`), sa session de masquage **expire**
+  aussitôt — sinon il continuerait à écrire au destinataire — et il reçoit un
+  push.
+- `livreur_retire` au journal porte l'identifiant de l'ancien livreur ;
+  `assignee` porte `remplace` en cas de réassignation. Le rejeu du trajet part
+  donc de la **dernière** assignation (`MAX(created_at)`), pas de la première.
+- **Pas de « retour expéditeur »** : `echec_livraison` est terminal. Si le
+  colis doit repartir, la compagnie crée une nouvelle course. Un statut de plus
+  supposerait un second trajet dont on ne sait encore rien.
+- Notifications : `course_echec` → partenaire (push), `course_retiree` →
+  livreur (push). Aucun SMS de plus pour le destinataire : le plafond de deux
+  tient.
+
+**Fuite antérieure trouvée en écrivant ces tests** : le reçu du partenaire
+exposait le nom du livreur via `auteur_nom` des évènements qu'il avait
+journalisés, et son identifiant via les `details`. `journalSansLivreur`
+(dans `recu.go`) retire l'un et réduit l'autre à une liste blanche (`motif`).
+`TestRecu_LeJournalDuPartenaireNIdentifiePasLeLivreur` le garde ; il échouait
+avant le correctif.
+
+Tests : 8 tests Go (`cycle_de_vie_test.go`) + `recu_journal_test.go` + deux
+tests de table dans `models`. Mutation vérifiée : retirer la libération du
+livreur à la réassignation fait tomber le test correspondant.
 
 ## Reçu imprimable
 

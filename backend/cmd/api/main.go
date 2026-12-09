@@ -153,6 +153,11 @@ func main() {
 	coursesGroup.Get("/:id", deps.ObtenirCourse)
 	coursesGroup.Get("/:id/masquage", middleware.RolesRequis(models.RoleLivreur, models.RoleDestinataire), deps.ObtenirSessionMasquage)
 	coursesGroup.Patch("/:id/assigner", middleware.RolesRequis(models.RoleCompagnie), deps.AssignerCourse)
+	// Cycle de vie côté compagnie (`handlers/cycle_de_vie.go`). Le livreur, lui,
+	// déclare un échec par PATCH /:id/statut ; il n'annule ni ne se retire.
+	coursesGroup.Post("/:id/annuler", middleware.RolesRequis(models.RoleCompagnie), deps.AnnulerCourseCompagnie)
+	coursesGroup.Post("/:id/echec", middleware.RolesRequis(models.RoleCompagnie), deps.DeclarerEchecCompagnie)
+	coursesGroup.Post("/:id/retirer-livreur", middleware.RolesRequis(models.RoleCompagnie), deps.RetirerLivreur)
 	coursesGroup.Patch("/:id/statut", middleware.RolesRequis(models.RoleLivreur), deps.MettreAJourStatutCourse)
 	// Le reçu de la compagnie porte le nom du livreur ; celui du partenaire
 	// non — la garantie de masquage vaut aussi sur papier.

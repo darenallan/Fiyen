@@ -27,6 +27,8 @@ const ETAPES: Record<string, string> = {
   en_route: 'En route',
   livree: 'Livré',
   annulee: 'Annulée',
+  echec_livraison: 'Échec de livraison',
+  livreur_retire: 'Livreur retiré',
   poids_corrige: 'Poids corrigé à la pesée',
 };
 
@@ -34,6 +36,7 @@ function titreDocument(statut: string, facture: boolean): string {
   // Livrée avec un prix figé : c'est dû, le document est une facture.
   if (statut === 'livree') return facture ? 'Facture' : 'Reçu de livraison';
   if (statut === 'annulee') return 'Course annulée';
+  if (statut === 'echec_livraison') return 'Livraison non aboutie';
   return 'Bon de course';
 }
 
@@ -97,7 +100,7 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
       // l'affiche à la compagnie — la frontière se refait côté serveur.
       // Course en cours : le destinataire a besoin du suivi en direct, pas
       // d'un reçu encore incomplet. Même jeton derrière les deux pages.
-      const enCours = recu.statut !== 'livree' && recu.statut !== 'annulee';
+      const enCours = !['livree', 'annulee', 'echec_livraison'].includes(recu.statut);
       const message = enCours
         ? `Suivez votre livraison ${recu.numero} — ${recu.compagnie_nom}, en direct :\n${url_suivi}`
         : `Reçu de livraison ${recu.numero} — ${recu.compagnie_nom}\n${url}`;
@@ -190,6 +193,11 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
 
             <section className="recu-bloc">
               <p className="surtitre">Déroulé</p>
+              {recu.motif_cloture && (
+                <p className="recu-motif">
+                  <strong>Motif :</strong> {recu.motif_cloture}
+                </p>
+              )}
               {recu.journal.length === 0 ? (
                 <p className="attenue">Aucune étape enregistrée.</p>
               ) : (

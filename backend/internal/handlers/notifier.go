@@ -121,6 +121,34 @@ func (d *Deps) oublierJetonsMorts(ctx context.Context, resultats []notifications
 // C'est la notification qui justifie toute la phase : sans elle, le livreur
 // doit regarder son écran pour savoir qu'une course l'attend, et elle reste en
 // file pendant qu'il fait autre chose.
+// notifierLivreurRetrait prévient le livreur qu'une course ne lui appartient
+// plus (retrait ou annulation par la compagnie).
+func (d *Deps) notifierLivreurRetrait(livreurID, courseID uuid.UUID, numero int, titre, corps string) {
+	ctx, annuler := context.WithTimeout(context.Background(), 5*time.Second)
+	defer annuler()
+
+	var utilisateurID uuid.UUID
+	if err := d.DB.QueryRow(ctx,
+		`SELECT id FROM utilisateurs WHERE livreur_id = $1`, livreurID).
+		Scan(&utilisateurID); err != nil {
+		return
+	}
+	d.notifierUtilisateur(
+		utilisateurID,
+		notifications.EvtCourseRetiree,
+		notifications.CibleLivreur,
+		notifications.Notification{
+			Titre: titre,
+			Corps: corps,
+			Donnees: map[string]string{
+				"type":      string(notifications.EvtCourseRetiree),
+				"course_id": courseID.String(),
+				"numero":    FormaterNumero(numero),
+			},
+		},
+	)
+}
+
 func (d *Deps) notifierLivreurAssignation(livreurID uuid.UUID, courseID uuid.UUID, numero int, arrivee string) {
 	ctx, annuler := context.WithTimeout(context.Background(), 5*time.Second)
 	defer annuler()

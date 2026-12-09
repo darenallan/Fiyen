@@ -232,6 +232,9 @@ var libellesEtapes = map[string]string{
 	EvtJournalEnRoute:   "En route",
 	EvtJournalLivree:    "Livré",
 	EvtJournalAnnulee:   "Annulée",
+	EvtJournalEchec:     "Livraison non aboutie",
+	// Public sans le motif ni le livreur : seulement le fait qu'il a changé.
+	EvtJournalLivreurRetire: "Livreur remplacé",
 }
 
 type recuPartageVue struct {
@@ -260,6 +263,8 @@ var modeleRecuPartage = template.Must(template.New("recu").Funcs(template.FuncMa
 			return "Reçu de livraison"
 		case models.CourseAnnulee:
 			return "Commande annulée"
+		case models.CourseEchec:
+			return "Livraison non aboutie"
 		default:
 			return "Bon de commande"
 		}

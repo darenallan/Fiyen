@@ -20,7 +20,8 @@ export type StatutCourse =
   | 'recuperee'
   | 'en_route'
   | 'livree'
-  | 'annulee';
+  | 'annulee'
+  | 'echec_livraison';
 
 export interface Livreur {
   id: string;
@@ -236,6 +237,16 @@ export const api = {
     requete<{ statut: StatutCourse }>(`/api/courses/${courseId}/statut`, {
       method: 'PATCH',
       body: JSON.stringify({ statut }),
+    }),
+
+  /**
+   * Déclare que la remise n'a pas pu avoir lieu. Le motif est exigé par le
+   * serveur : la compagnie doit savoir quoi dire à son client.
+   */
+  signalerEchec: (courseId: string, motif: string) =>
+    requete<{ statut: StatutCourse }>(`/api/courses/${courseId}/statut`, {
+      method: 'PATCH',
+      body: JSON.stringify({ statut: 'echec_livraison', motif }),
     }),
 
   /**

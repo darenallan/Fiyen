@@ -6,7 +6,8 @@ export type StatutCourse =
   | 'recuperee'
   | 'en_route'
   | 'livree'
-  | 'annulee';
+  | 'annulee'
+  | 'echec_livraison';
 
 export interface Livreur {
   id: string;
@@ -28,6 +29,8 @@ export interface Course {
   statut: StatutCourse;
   adresse_depart: string;
   adresse_arrivee: string;
+  /** Motif d'une annulation par la compagnie ou d'un échec de livraison. */
+  motif_cloture?: string;
   created_at: string;
   updated_at: string;
 }
@@ -135,6 +138,8 @@ export interface Facturation {
 export interface Recu {
   numero: string;
   statut: StatutCourse;
+  /** Motif d'annulation par la compagnie ou d'échec de livraison. */
+  motif_cloture?: string;
   compagnie_nom: string;
   partenaire_nom?: string;
   partenaire_type?: 'entreprise' | 'particulier';
