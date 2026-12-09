@@ -418,6 +418,7 @@ dépôt, laissé à `now()` côté serveur.
 - Chaque position porte son **horodatage de capture**, pas d'envoi. Une position rejouée après une coupure est diffusée mais **pas persistée** si elle est plus ancienne que celle en base — sinon un rattrapage tardif écraserait une position récente.
 - TTL de présence : `livreur:last_seen:{id}` expire après 30 s. `GET /api/livreurs/` renvoie `en_ligne`, la présence **réelle**, à distinguer du statut déclaré.
 - Le canal Redis transporte le `livreur_id` — la vue flotte en a besoin. Mais `/ws/courses/:id/position` **ré-encode la position sans cet identifiant** pour le destinataire et le partenaire : eux voient *où en est* le colis, jamais *qui* le porte. C'est le seul endroit où cette frontière se franchit, et `internal/handlers/tracking_test.go` la garde.
+- **Le suivi d'une course se ferme avec elle.** Le canal relayé est celui du *livreur* : il émet encore après la livraison. `/ws/courses/:id/position` n'ouvre donc que sur `assignee`/`recuperee`/`en_route`, et relit le statut toutes les 10 s pour couper le relais (`suiviOuvert`, `courseEncoreSuivie`, `suivi_test.go`). Sans ça, un destinataire suivait son ancien livreur jusque chez lui.
 
 ## Masquage du numéro
 
@@ -514,7 +515,9 @@ goroutine, et une course y est invisible autrement.
 - `telephone_hash`, jamais le numéro en clair, transmis au client ou stocké en clair
 - JWT courte durée + contrôle d'accès par rôle
 - Respect OWASP Top 10 sur toutes les API
-- Rate limiting sur les endpoints publics (auth, tracking, masquage)
+- Rate limiting sur les endpoints publics (auth, tracking, masquage) — `middleware.Limite` : compteurs **dans Redis** (communs aux instances, un préfixe par limiteur), clé = entrée la plus à **droite** de `X-Forwarded-For` quand `PROXY_DE_CONFIANCE=1` (Render), sinon l'adresse de connexion. Sans ce réglage derrière un proxy, tous les clients partagent un seul compteur.
+- `JWT_SECRET` : l'API refuse de démarrer sous 32 caractères ou avec la valeur d'exemple. Algorithme épinglé sur HS256.
+- Un livreur ne peut pas annuler une course (`TransitionLivreurValide`) : il fait avancer, la compagnie tranche.
 
 ### Sessions
 

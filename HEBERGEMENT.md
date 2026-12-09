@@ -51,7 +51,7 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 - **Démarrer** : `./api`. Elle lit le port dans `PORT`, que Render fournit.
 - **Migrations** : `go run ./cmd/migrate` avec `DATABASE_URL` pointant sur la
   base en ligne. À lancer **avant** chaque mise en ligne qui en ajoute une
-  (14 migrations aujourd'hui, la dernière : `0014_baremes_livraison.sql`).
+  (15 migrations aujourd'hui, la dernière : `0015_particuliers_tarif_kg.sql`).
   La première active PostGIS (`CREATE EXTENSION IF NOT EXISTS postgis`).
 - **Sondes** : `/health/live` (le processus tourne) pour la sonde de vie,
   `/health` (Postgres et Redis répondent) pour la disponibilité. Ne pas les
@@ -65,7 +65,7 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 | `DATABASE_URL` | URL fournie par Neon (contient `sslmode=require`) |
 | `REDIS_ADDR` | URL fournie par Upstash, forme `rediss://default:…@….upstash.io:6379` (le `rediss` active le chiffrement ; pris en charge depuis le 22/10) |
 | `REDIS_PASSWORD` | vide si le mot de passe est dans l'URL |
-| `JWT_SECRET` | **nouveau secret long et aléatoire**, jamais celui de développement. Le générer : `openssl rand -hex 32` |
+| `JWT_SECRET` | **nouveau secret long et aléatoire** (32 caractères minimum, l'API refuse de démarrer sinon), jamais celui de développement. Le générer : `openssl rand -hex 32` |
 | `JWT_DUREE_MINUTES` | `30` |
 | `REFRESH_DUREE_JOURS` | `30` |
 | `PURGE_INTERVALLE_HEURES` | `24` |
@@ -75,6 +75,7 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 | `CORS_ORIGINS` | les 4 adresses HTTPS des interfaces, séparées par des virgules, sans `/` final |
 | `URL_PUBLIQUE` | `https://api.<domaine>` (c'est elle qui fabrique les liens de reçu WhatsApp) |
 | `EXPO_ACCESS_TOKEN` | vide tant que la sécurité push n'est pas activée sur Expo |
+| `PROXY_DE_CONFIANCE` | `1` : Render ajoute l'adresse du client à `X-Forwarded-For`. Sans ce réglage, le rate limiting compte tous les utilisateurs comme un seul |
 
 **Cookies** : aucun. Les sessions passent par un en-tête `Authorization`
 (jeton stocké par chaque application), donc rien à régler pour partager des

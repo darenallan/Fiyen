@@ -224,7 +224,11 @@ func (d *Deps) MettreAJourStatutCourse(c *fiber.Ctx) error {
 	if livreurAssigne == nil || *livreurAssigne != *claims.LivreurID {
 		return fiber.NewError(fiber.StatusForbidden, "cette course ne vous est pas assignée")
 	}
-	if !models.TransitionValide(statutActuel, body.Statut) {
+	if body.Statut == models.CourseAnnulee {
+		return fiber.NewError(fiber.StatusForbidden,
+			"un livreur ne peut pas annuler une course : signalez le problème à votre compagnie")
+	}
+	if !models.TransitionLivreurValide(statutActuel, body.Statut) {
 		return fiber.NewError(fiber.StatusConflict, "transition de statut invalide depuis "+string(statutActuel))
 	}
 

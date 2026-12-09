@@ -8,7 +8,9 @@ services:
       POSTGRES_PASSWORD: fiyen_dev_password
       POSTGRES_DB: fiyen
     ports:
-      - "55020:5432"
+      # Lié à 127.0.0.1 : sans cela, la base est joignable depuis tout le réseau
+      # local (wifi partagé) avec un mot de passe de développement connu.
+      - "127.0.0.1:55020:5432"
     volumes:
       - fiyen_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +24,8 @@ services:
     container_name: fiyen-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      # Redis tourne sans mot de passe : il ne doit être joignable que d'ici.
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

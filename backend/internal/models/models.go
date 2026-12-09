@@ -57,6 +57,14 @@ var transitionsAutorisees = map[StatutCourse][]StatutCourse{
 	CourseEnRoute:   {CourseLivree},
 }
 
+// TransitionLivreurValide restreint TransitionValide à ce que le livreur peut
+// décider seul : faire avancer la course. L'annuler n'en fait pas partie — il
+// la retirerait au partenaire et à la compagnie sans que ni l'un ni l'autre
+// l'ait voulu. Un empêchement se signale à la compagnie, qui tranche.
+func TransitionLivreurValide(de, vers StatutCourse) bool {
+	return vers != CourseAnnulee && TransitionValide(de, vers)
+}
+
 func TransitionValide(de, vers StatutCourse) bool {
 	for _, s := range transitionsAutorisees[de] {
 		if s == vers {
