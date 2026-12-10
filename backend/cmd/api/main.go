@@ -12,16 +12,16 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/websocket/v2"
 
-	"fiyen-backend/internal/auth"
-	"fiyen-backend/internal/config"
-	"fiyen-backend/internal/database"
-	"fiyen-backend/internal/handlers"
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/notifications"
-	"fiyen-backend/internal/paiements"
-	"fiyen-backend/internal/tracking"
-	"fiyen-backend/internal/util"
+	"toole-backend/internal/auth"
+	"toole-backend/internal/config"
+	"toole-backend/internal/database"
+	"toole-backend/internal/handlers"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
+	"toole-backend/internal/notifications"
+	"toole-backend/internal/paiements"
+	"toole-backend/internal/tracking"
+	"toole-backend/internal/util"
 )
 
 func main() {
@@ -277,7 +277,7 @@ func main() {
 	dashboardGroup.Get("/stats", deps.StatsDashboard)
 	dashboardGroup.Get("/config-tarifaire", deps.ObtenirConfigTarifaire)
 	// Barème de livraison de la compagnie (ce que paie le partenaire), à ne
-	// pas confondre avec config-tarifaire (ce que la compagnie paie à Fiyen).
+	// pas confondre avec config-tarifaire (ce que la compagnie paie à Toolé).
 	dashboardGroup.Get("/bareme", deps.ObtenirBareme)
 	dashboardGroup.Post("/bareme", deps.PublierBareme)
 	dashboardGroup.Post("/bareme/apercu", deps.ApercuBareme)

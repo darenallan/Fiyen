@@ -15,11 +15,11 @@ import (
 	fiberws "github.com/gofiber/websocket/v2"
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/config"
-	"fiyen-backend/internal/masquage"
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/config"
+	"toole-backend/internal/masquage"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
+	"toole-backend/internal/testdb"
 )
 
 // Tests de bout en bout du canal masqué : un vrai serveur, une vraie socket,

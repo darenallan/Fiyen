@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
 )
 
 type creerCourseBody struct {

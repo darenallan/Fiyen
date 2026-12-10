@@ -6,8 +6,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/notifications"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/notifications"
 )
 
 // Préférences de notification d'une entreprise cliente.

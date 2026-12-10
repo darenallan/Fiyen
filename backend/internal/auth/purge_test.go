@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"fiyen-backend/internal/auth"
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/auth"
+	"toole-backend/internal/testdb"
 )
 
 // La purge touche à la seule table qui porte les sessions vivantes : se

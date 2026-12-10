@@ -4,9 +4,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"fiyen-backend/internal/config"
-	"fiyen-backend/internal/notifications"
-	"fiyen-backend/internal/paiements"
+	"toole-backend/internal/config"
+	"toole-backend/internal/notifications"
+	"toole-backend/internal/paiements"
 )
 
 // Deps regroupe les dépendances partagées par tous les handlers.

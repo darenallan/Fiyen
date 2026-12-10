@@ -1,4 +1,4 @@
-# Fiyen — mettre en ligne (HTTPS)
+# Toolé — mettre en ligne (HTTPS)
 
 > Écrit le 22/10/2026 pour Daren. **Rien n'a été déployé** et aucun compte
 > n'a été créé (hormis le projet Expo pour l'APK). Les prix viennent de
@@ -17,13 +17,13 @@ valables si le coût devient un sujet.
 
 | Ressource | Nom | Offre | Prix (**à vérifier** sur render.com/pricing) |
 | --- | --- | --- | --- |
-| API Go | `fiyen-api` | `0.5c-512mb` | 7 $/mois |
-| PostgreSQL 17 + PostGIS | `fiyen-db` | `0.1c-256mb` | 6 $/mois + stockage |
-| Redis (Key Value) | `fiyen-redis` | `256mb` | ~10 $/mois |
-| Dashboard | `fiyen-app` | site statique | 0 $ |
-| Espace partenaire | `fiyen-partenaire` | site statique | 0 $ |
-| App livreur web | `fiyen-livreur` | site statique | 0 $ |
-| Suivi destinataire | `fiyen-suivi` | site statique | 0 $ |
+| API Go | `toole-api` | `0.5c-512mb` | 7 $/mois |
+| PostgreSQL 17 + PostGIS | `toole-db` | `0.1c-256mb` | 6 $/mois + stockage |
+| Redis (Key Value) | `toole-redis` | `256mb` | ~10 $/mois |
+| Dashboard | `toole-app` | site statique | 0 $ |
+| Espace partenaire | `toole-partenaire` | site statique | 0 $ |
+| App livreur web | `toole-livreur` | site statique | 0 $ |
+| Suivi destinataire | `toole-suivi` | site statique | 0 $ |
 
 Environ **23 $/mois** hors stockage et hors abonnement d'espace de travail
 Render. Tout est à **Francfort**, la région Render la plus proche du Burkina.
@@ -52,7 +52,7 @@ automatiques.
 
 ### Pas à pas (à faire par Daren)
 
-1. **Pousser le code** sur `github.com/darenallan/Fiyen` (branche `main`,
+1. **Pousser le code** sur `github.com/darenallan/Toolé` (branche `main`,
    après fusion de `j1-securite`). Vérifier qu'aucun `.env` ne part.
 2. **Générer la clé des numéros** : `openssl rand -hex 32`. La ranger dans le
    gestionnaire de mots de passe **avant** de continuer : la perdre rend tous
@@ -62,19 +62,19 @@ automatiques.
    - `CLE_TELEPHONE` : la clé de l'étape 2 ;
    - `VITE_TUILES_*` : **vides** pour la démo (fond Esri sans clé), voir
      « Fond de carte » plus bas.
-4. Attendre les 7 ressources. Dans les journaux de `fiyen-api`, la commande
+4. Attendre les 7 ressources. Dans les journaux de `toole-api`, la commande
    de pré-déploiement doit afficher `migrations à jour`. Si `0001` échoue sur
    PostGIS, le déploiement est annulé : écrire au support Render.
 5. **Vérifier les adresses** : si Render a ajouté un suffixe à un nom (nom
-   déjà pris), corriger `CORS_ORIGINS`, `URL_*` sur `fiyen-api` et
+   déjà pris), corriger `CORS_ORIGINS`, `URL_*` sur `toole-api` et
    `VITE_API_BASE_URL` / `VITE_WS_BASE_URL` sur les 4 sites, puis relancer.
-6. **Contrôle** : `https://fiyen-api.onrender.com/health` doit répondre
+6. **Contrôle** : `https://toole-api.onrender.com/health` doit répondre
    `"statut":"ok"`, Postgres et Redis à `true`.
-7. **Premier compte** : il n'y a pas encore de back-office admin Fiyen. Créer
+7. **Premier compte** : il n'y a pas encore de back-office admin Toolé. Créer
    la compagnie pilote depuis « Créer un compte » du dashboard, puis ses
    livreurs et partenaires. **Ne pas** lancer `seed-demo.mjs` sur cette base.
 8. **Test de fumée** : §6, point 10, sur un téléphone en 4G.
-9. **APK** : profil `eas.json` pointant sur `https://fiyen-api.onrender.com`
+9. **APK** : profil `eas.json` pointant sur `https://toole-api.onrender.com`
    (§9), puis essai terrain (`app-livreur-mobile/ESSAI-TERRAIN.md`).
 
 **Démo et pilote ne partagent pas la base.** Pour une démo avec le jeu de
@@ -105,9 +105,9 @@ aux domaines des sites dans la console Esri.
 
 - Render Postgres payant permet une restauration à un instant donné (durée
   selon l'offre, **à vérifier**). Pour une sauvegarde indépendante (§7),
-  ajouter temporairement l'IP du PC dans « Access Control » de `fiyen-db`,
+  ajouter temporairement l'IP du PC dans « Access Control » de `toole-db`,
   faire le `pg_dump` avec l'URL **externe**, puis retirer l'IP.
-- Retour arrière : bouton « Rollback » de `fiyen-api`. Une migration ne se
+- Retour arrière : bouton « Rollback » de `toole-api`. Une migration ne se
   défait pas : `pg_dump` avant tout déploiement qui en ajoute une.
 
 ---
@@ -219,7 +219,7 @@ Pour chacune :
 ## 4. Domaine
 
 - **Sans domaine (0 $)** : les adresses gratuites suffisent pour une démo
-  (`fiyen-dashboard.pages.dev`, `fiyen-api.onrender.com`…). Elles font moins
+  (`toole-dashboard.pages.dev`, `toole-api.onrender.com`…). Elles font moins
   sérieux devant un client, et changer ensuite oblige à mettre à jour le CORS,
   `URL_PUBLIQUE`, `URL_SUIVI` et les variables des 4 sites.
 - **Avec un domaine** : 5 sous-domaines (`api`, `app`, `partenaire`,
@@ -230,7 +230,7 @@ Pour chacune :
 
 ## 5. Les options, et ce qu'elles coûtent vraiment
 
-### Ce que Fiyen consomme (estimation)
+### Ce que Toolé consomme (estimation)
 
 - **Redis** : environ 4 commandes par position GPS (présence + diffusion sur
   deux canaux). Avec **5 livreurs** pendant 8 h, une position toutes les 4 s :
@@ -252,7 +252,7 @@ Pour chacune :
 | Base | Neon, offre gratuite | 0,5 à 1 Go ; calcul suspendu si les quotas mensuels sont dépassés ; PostGIS pris en charge d'après une source tierce, **à vérifier** sur la documentation Neon |
 | Redis | Upstash, offre gratuite | 500 000 commandes/mois (voir calcul) |
 
-Bien pour : montrer Fiyen à un client depuis n'importe où. Mauvais pour : un
+Bien pour : montrer Toolé à un client depuis n'importe où. Mauvais pour : un
 vrai pilote (veille de l'API, quota Redis).
 
 > **Ne pas** prendre la base PostgreSQL gratuite de Render : elle expire au
@@ -283,7 +283,7 @@ Pages.
   surveillance sont à votre charge**. À ne choisir que si quelqu'un s'en occupe
   vraiment chaque semaine.
 
-**Recommandation** : option A pour montrer Fiyen en ligne cette semaine,
+**Recommandation** : option A pour montrer Toolé en ligne cette semaine,
 option B pour le premier pilote payant.
 
 *Autres hébergeurs regardés* : Fly.io n'a plus d'offre gratuite pour un
@@ -348,11 +348,11 @@ secrets, paiements éventuels.
   indépendante.
 - **Sauvegarde indépendante**, une fois par semaine au minimum (par jour en
   pilote), depuis le PC :
-  `pg_dump "<url Neon>" -Fc -f fiyen-AAAA-MM-JJ.dump`.
+  `pg_dump "<url Neon>" -Fc -f toole-AAAA-MM-JJ.dump`.
   Garder les fichiers hors du PC (disque externe, stockage en ligne).
 - **Une sauvegarde qui n'a jamais été restaurée ne compte pas** (voir D7 dans
   `ROADMAP.md`) : une fois par mois, restaurer dans une base de test,
-  `pg_restore -d "<url base de test>" fiyen-….dump`, puis vérifier qu'on s'y
+  `pg_restore -d "<url base de test>" toole-….dump`, puis vérifier qu'on s'y
   connecte.
 - Redis ne contient rien à sauvegarder (présence et diffusion, éphémères).
 

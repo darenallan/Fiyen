@@ -77,7 +77,7 @@ test('réseau coupé au moment de joindre Expo : erreur rattrapable, rien d’en
 test('APK sans Firebase : « non configurée », pas un message d’erreur au livreur', async () => {
   const { d, journal } = dependances({
     obtenirJeton: async () => {
-      throw new Error("Default FirebaseApp is not initialized in this process bf.fiyen.livreur. Make sure to call FirebaseApp.initializeApp(Context) first.");
+      throw new Error("Default FirebaseApp is not initialized in this process bf.toole.livreur. Make sure to call FirebaseApp.initializeApp(Context) first.");
     },
   });
   const etat = await enregistrerPush(d);

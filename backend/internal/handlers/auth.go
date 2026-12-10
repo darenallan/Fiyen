@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"fiyen-backend/internal/auth"
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/util"
+	"toole-backend/internal/auth"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
+	"toole-backend/internal/util"
 )
 
 // emettreJetons produit la paire jeton d'accès + jeton de renouvellement.
@@ -68,7 +68,7 @@ func (d *Deps) RegisterCompagnie(c *fiber.Ctx) error {
 	defer tx.Rollback(ctx)
 
 	var compagnieID uuid.UUID
-	// Le code du lien public est tiré du nom (« fiyen-demo ») ; un homonyme
+	// Le code du lien public est tiré du nom (« toole-demo ») ; un homonyme
 	// reçoit un suffixe aléatoire plutôt qu'un refus d'inscription. Le lien
 	// reste fermé (`accepte_particuliers` faux) tant que la compagnie ne l'a
 	// pas ouvert depuis son dashboard.

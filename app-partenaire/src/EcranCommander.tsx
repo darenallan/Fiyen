@@ -35,7 +35,7 @@ import {
  * produit dans ce produit, et en inventer supposerait des données fictives.
  */
 
-const CLE_BROUILLON = 'fiyen_partenaire_brouillon';
+const CLE_BROUILLON = 'toole_partenaire_brouillon';
 
 type Etape = 'depart' | 'arrivee' | 'colis' | 'recap';
 

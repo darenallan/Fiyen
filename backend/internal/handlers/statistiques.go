@@ -12,8 +12,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/stats"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/stats"
 )
 
 // Le Burkina Faso vit en UTC toute l'année, sans heure d'été : les bornes de
@@ -183,6 +183,6 @@ func (d *Deps) ExporterStatistiques(c *fiber.Ctx) error {
 
 	c.Set(fiber.HeaderContentType, "text/csv; charset=utf-8")
 	c.Set(fiber.HeaderContentDisposition,
-		fmt.Sprintf(`attachment; filename="fiyen-courses-%04d-%02d.csv"`, annee, mois))
+		fmt.Sprintf(`attachment; filename="toole-courses-%04d-%02d.csv"`, annee, mois))
 	return c.Send(buf.Bytes())
 }

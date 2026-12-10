@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/paiements"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
+	"toole-backend/internal/paiements"
 )
 
 // Paiement mobile money d'une course — voir le paquet paiements pour la règle
@@ -294,7 +294,7 @@ func (d *Deps) InitierPaiementCommande(c *fiber.Ctx) error {
 }
 
 // NotificationPaiement — appelée par l'agrégateur, sans authentification
-// Fiyen. La signature est vérifiée par l'agrégateur concerné ; elle filtre le
+// Toolé. La signature est vérifiée par l'agrégateur concerné ; elle filtre le
 // bruit, mais **ce n'est pas elle qui marque une course réglée** : c'est la
 // consultation qui suit, faite avec nos identifiants.
 //

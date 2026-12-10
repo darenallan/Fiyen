@@ -1,14 +1,14 @@
 {
-  "name": "Fiyen Livreur",
-  "short_name": "Fiyen",
+  "name": "Toolé Livreur",
+  "short_name": "Toolé",
   "description": "Application livreur : suivi des courses et position GPS.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f5f5f7",
-  "theme_color": "#7c3aed",
+  "background_color": "#F5EFE1",
+  "theme_color": "#16332A",
   "icons": [
     {
       "src": "/icone-192.png",

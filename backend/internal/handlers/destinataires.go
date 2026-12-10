@@ -5,7 +5,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"fiyen-backend/internal/middleware"
+	"toole-backend/internal/middleware"
 )
 
 // RechercherDestinataireParTelephone (compagnie) — résout un numéro de téléphone en

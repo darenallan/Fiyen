@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/evenements"
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/evenements"
+	"toole-backend/internal/testdb"
 )
 
 // Le canal porte l'auteur d'une commande pour permettre le filtrage par

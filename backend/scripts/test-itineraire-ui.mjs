@@ -69,7 +69,7 @@ if (assign.statut !== 200) throw new Error(`décor incomplet : assignation ${ass
 // --- Navigateur ------------------------------------------------------------
 
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PROFIL = path.join(os.tmpdir(), `fiyen-itineraire-ui-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-itineraire-ui-${Date.now()}`);
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT_CDP}`, `--user-data-dir=${PROFIL}`, '--no-first-run', '--disable-gpu', 'about:blank']);
 console.log(`  (chrome pid ${chrome.pid})`);
 
@@ -142,7 +142,7 @@ try {
 
   console.log('\nApp livreur');
   await aller(LIVREUR);
-  await evaluer(`localStorage.setItem('fiyen_livreur_token', ${JSON.stringify(cnx.json.token)}); localStorage.setItem('fiyen_livreur_refresh', ${JSON.stringify(cnx.json.refresh_token ?? '')}); true`);
+  await evaluer(`localStorage.setItem('toole_livreur_token', ${JSON.stringify(cnx.json.token)}); localStorage.setItem('toole_livreur_refresh', ${JSON.stringify(cnx.json.refresh_token ?? '')}); true`);
   await aller(LIVREUR);
   await cliquer('Courses');
   await pause(800);

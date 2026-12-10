@@ -2,14 +2,14 @@ import { CODE_COMPAGNIE_DEMO, MODE_DEMO } from './demo/identifiants';
 
 /**
  * Code de la compagnie dont le particulier a ouvert le lien
- * (`…/?c=fiyen-demo`).
+ * (`…/?c=toole-demo`).
  *
  * Il est retenu dans le navigateur : après une déconnexion, ou en rouvrant
  * l'application depuis l'écran d'accueil du téléphone (sans paramètre
  * d'URL), le particulier doit retomber sur « Demander un livreur » chez la
  * même compagnie, pas sur un écran de connexion d'entreprise.
  */
-const CLE = 'fiyen-code-compagnie';
+const CLE = 'toole-code-compagnie';
 
 export function codeCompagnieCourant(): string | null {
   // En démo, le profil seul décide : rien n'est lu ni retenu, sinon ouvrir la

@@ -8,10 +8,10 @@ import (
 	"github.com/gofiber/websocket/v2"
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/evenements"
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/notifications"
+	"toole-backend/internal/evenements"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
+	"toole-backend/internal/notifications"
 )
 
 // Canal des évènements d'une entreprise cliente.

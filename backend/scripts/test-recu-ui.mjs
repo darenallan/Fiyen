@@ -167,7 +167,7 @@ console.log(`Commande ${cmd.json.numero} livrée, livreur « ${NOM_LIVREUR} », 
 
 const CHROME =
   process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PROFIL = path.join(os.tmpdir(), `fiyen-recu-ui-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-recu-ui-${Date.now()}`);
 
 const chrome = spawn(CHROME, [
   '--headless=new',
@@ -426,9 +426,9 @@ try {
   const partenaire = await ouvrirOnglet();
   await partenaire.aller(PARTENAIRE);
   await partenaire.evaluer(
-    'localStorage.setItem("fiyen_partenaire_token", ' +
+    'localStorage.setItem("toole_partenaire_token", ' +
       JSON.stringify(jetonPartenaire) +
-      '); localStorage.setItem("fiyen_partenaire_refresh", ' +
+      '); localStorage.setItem("toole_partenaire_refresh", ' +
       JSON.stringify(cnxPartenaire.json.refresh_token ?? '') +
       ');'
   );
@@ -482,7 +482,7 @@ try {
     'le livreur apparaît à l’écran'
   );
 
-  await partenaire.capturer(`fiyen-recu-${cmd.json.numero}-partenaire.png`);
+  await partenaire.capturer(`toole-recu-${cmd.json.numero}-partenaire.png`);
 
   titre('Espace partenaire — en média « print »');
   await verifierImpression(
@@ -492,7 +492,7 @@ try {
       ['le bouton « Imprimer » disparaît', '.barre-actions'],
       ['le lien de retour disparaît', '.sans-impression'],
     ],
-    `fiyen-recu-${cmd.json.numero}-partenaire.pdf`
+    `toole-recu-${cmd.json.numero}-partenaire.pdf`
   );
 
   // ===================== Dashboard compagnie =====================
@@ -503,9 +503,9 @@ try {
   const dash = await ouvrirOnglet();
   await dash.aller(DASHBOARD);
   await dash.evaluer(
-    'localStorage.setItem("fiyen_token", ' +
+    'localStorage.setItem("toole_token", ' +
       JSON.stringify(jetonCompagnie) +
-      '); localStorage.setItem("fiyen_refresh", ' +
+      '); localStorage.setItem("toole_refresh", ' +
       JSON.stringify(insc.json.refresh_token ?? '') +
       ');'
   );
@@ -543,7 +543,7 @@ try {
   );
   verifier('le reçu est bien dans une boîte modale', modale === true, String(modale));
 
-  await dash.capturer(`fiyen-recu-${cmd.json.numero}-dashboard.png`);
+  await dash.capturer(`toole-recu-${cmd.json.numero}-dashboard.png`);
 
   titre('Dashboard — en média « print »');
   await verifierImpression(
@@ -552,7 +552,7 @@ try {
       ['la barre latérale disparaît', 'nav'],
       ['les boutons de la boîte disparaissent', '.barre-recu'],
     ],
-    `fiyen-recu-${cmd.json.numero}-dashboard.pdf`
+    `toole-recu-${cmd.json.numero}-dashboard.pdf`
   );
 
   await bilanEtSortie(echoues === 0 ? 0 : 1);

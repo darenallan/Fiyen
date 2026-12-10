@@ -36,13 +36,13 @@ Pour chaque téléphone, remplir le tableau de résultats en bas.
 | # | Essai | Comment | Ce qui est attendu |
 | --- | --- | --- | --- |
 | 1 | Autorisations | Installer, se connecter, « Prendre mon service ». | L'app demande la position puis **« Toujours autoriser »**. Si on refuse « Toujours », un avertissement le dit. |
-| 2 | Notification de service | Prendre son service. | Une notification permanente « Fiyen — service en cours » apparaît. Sans elle, Android tuera le suivi. |
+| 2 | Notification de service | Prendre son service. | Une notification permanente « Toolé — service en cours » apparaît. Sans elle, Android tuera le suivi. |
 | 3 | Écran éteint, en attente | Statut « disponible », écran éteint, téléphone posé **30 min**. | Le livreur reste « en ligne » sur la vue flotte (le point peut bouger de quelques dizaines de mètres : c'est la précision réseau, voulue). Requête A : pas de trou de plus de 30 s. |
 | 4 | Passage en course | Assigner une course depuis le dashboard, écran éteint. | Au plus 20 s plus tard (rafraîchissement), la cadence passe à une position toutes les ~4 s. Requête A : l'intervalle chute. |
 | 5 | Trajet réel | Faire 15 min de trajet en moto, écran éteint, en course. | Le rejeu du trajet (reçu → « Voir sur la carte ») suit les rues. |
 | 6 | Coupure réseau | En course, mode avion **5 min** en roulant, puis réseau rétabli. | Les positions de la coupure arrivent après coup. Requête B : `retard` de plusieurs minutes sur ces lignes, et pas de trou dans le tracé. |
 | 7 | Gestionnaire de batterie | Laisser le téléphone **1 h** écran éteint en service, sans toucher. | Toujours en ligne. Sinon : noter le réglage fautif (voir plus bas) et refaire après l'avoir changé. |
-| 8 | Une journée | Un livreur fait sa journée normale avec l'app. | Noter la batterie en début et en fin de service, et la data consommée (Paramètres → Réseau → Utilisation des données → Fiyen). |
+| 8 | Une journée | Un livreur fait sa journée normale avec l'app. | Noter la batterie en début et en fin de service, et la data consommée (Paramètres → Réseau → Utilisation des données → Toolé). |
 
 **Redémarrage du téléphone.** Le suivi ne repart pas seul après un
 redémarrage : il faut rouvrir l'app. À vérifier une fois, et à dire aux
@@ -62,8 +62,8 @@ varient selon la marque et la version) :
 
 - **Tecno / Infinix / Itel** : « Gestion de l'énergie » / « Power Marathon »,
   « Lancement automatique », « Geler les applications en arrière-plan ».
-  Autoriser Fiyen à tourner en arrière-plan.
-- **Samsung** : Batterie → « Applications en veille » : retirer Fiyen ;
+  Autoriser Toolé à tourner en arrière-plan.
+- **Samsung** : Batterie → « Applications en veille » : retirer Toolé ;
   « Applications jamais mises en veille » : l'y ajouter.
 - **Xiaomi** : « Économiseur de batterie » de l'app → « Aucune restriction ».
 

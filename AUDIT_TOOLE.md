@@ -1,4 +1,4 @@
-# Audit Fiyen — 09/12/2026
+# Audit Toolé — 09/12/2026
 
 Périmètre : lecture du code de `backend/`, `dashboard/`, `app-livreur/`, `app-livreur-mobile/`, `app-client/`, `app-partenaire/`, des migrations, de la CI et de `HEBERGEMENT.md`. `go build ./...` et `go vet ./...` passent. **Rien n'a été exécuté contre une base** (pas de `go test`, pas de `npm audit`/`govulncheck`), et les écrans n'ont pas été affichés : la partie UX repose sur la lecture du code et du CSS.
 
@@ -37,9 +37,9 @@ Périmètre : lecture du code de `backend/`, `dashboard/`, `app-livreur/`, `app-
 | Lien public compagnie / particuliers | **Cassé** | Le front appelle `/api/public/compagnies/:code` et `/api/auth/register-particulier` (`app-partenaire/src/api.ts:422-425`). Les handlers existent mais **ne sont pas déclarés** dans `main.go` : 404 hors mode démo. | `handlers/particuliers.go` |
 | Tarif au kg / correction du poids | **Cassé** | Même cause : `ObtenirTarifPartenaire`, `PublierTarifPartenaire`, `CorrigerPoids` ne sont pas routés. | `handlers/tarif_partenaire.go`, `handlers/poids.go` |
 | Barème de livraison (prix partenaire) | **Fait** | Forfait, zones ou distance, versionné, avec aperçu. | `handlers/bareme.go`, `dashboard/src/pages/Bareme.tsx` |
-| Abonnement + commission Fiyen | **Absent** | `config_tarifaire` est en lecture seule, insérée en SQL. Pas de 3 paliers, pas de facturation, pas de relevé. | `handlers/dashboard.go:61` |
+| Abonnement + commission Toolé | **Absent** | `config_tarifaire` est en lecture seule, insérée en SQL. Pas de 3 paliers, pas de facturation, pas de relevé. | `handlers/dashboard.go:61` |
 | Dashboard : livreurs, stats, export | **Fait** | Statistiques mensuelles, export CSV protégé contre l'injection de formule (`statistiques.go:114`). Pas de désactivation ni de modification d'un livreur. | `dashboard/src/pages/*` |
-| Landing commerciale Fiyen | **Absent** | `AccueilPublic.tsx` est la page publique *d'une compagnie* pour ses particuliers, pas la vitrine de Fiyen. `livraison-demo/` contient des démos statiques. | — |
+| Landing commerciale Toolé | **Absent** | `AccueilPublic.tsx` est la page publique *d'une compagnie* pour ses particuliers, pas la vitrine de Toolé. `livraison-demo/` contient des démos statiques. | — |
 
 ---
 
@@ -64,8 +64,8 @@ Périmètre : lecture du code de `backend/`, `dashboard/`, `app-livreur/`, `app-
 | # | Manque | Effort |
 | --- | --- | --- |
 | 10 | Rôles compagnie : **admin** (barème, partenaires, livreurs) vs **dispatcheur** (assignation seulement). Une colonne `sous_role` plus un middleware suffisent. | M |
-| 11 | **Onboarding encadré** : `register-compagnie` est ouvert à tous (`main.go:79`). Décidé : **c'est l'admin Fiyen qui crée les compagnies** (rôle super-admin à créer), lui attribue un palier, puis puis un parcours guidé (premier livreur, premier partenaire). | M |
-| 12 | **Facturation Fiyen** : 3 paliers (abonnement + livreurs inclus + commission), un relevé mensuel par compagnie calculé sur les courses `livree`, un export PDF ou CSV. Décidé : les montants des paliers sont **saisis par l'admin Fiyen** dans un back-office, jamais en dur. | M/L |
+| 11 | **Onboarding encadré** : `register-compagnie` est ouvert à tous (`main.go:79`). Décidé : **c'est l'admin Toolé qui crée les compagnies** (rôle super-admin à créer), lui attribue un palier, puis puis un parcours guidé (premier livreur, premier partenaire). | M |
+| 12 | **Facturation Toolé** : 3 paliers (abonnement + livreurs inclus + commission), un relevé mensuel par compagnie calculé sur les courses `livree`, un export PDF ou CSV. Décidé : les montants des paliers sont **saisis par l'admin Toolé** dans un back-office, jamais en dur. | M/L |
 | 13 | **Passerelle SMS** pour les 2 SMS au destinataire (dépend du #1). | M |
 | 14 | **Push sur mobile** : la permission et l'enregistrement du jeton ne sont pas faits (CLAUDE.md). | S |
 | 15 | **Gestion des livreurs** : désactiver, modifier, réinitialiser le mot de passe. | S |
@@ -90,7 +90,7 @@ Points solides : toutes les requêtes SQL sont paramétrées (la seule concatén
 | H2 | **Haute** | **Le hash du téléphone est réversible.** SHA-256 sans sel ni secret sur un espace d'environ 10⁸ numéros burkinabè : quelques secondes de calcul suffisent. Une fuite de la base révèle donc tous les numéros, ce qui vide la garantie de masquage. | `backend/internal/util/hash.go:13-16` | HMAC-SHA256 avec un *pepper* en variable d'environnement, après normalisation E.164. Re-hacher à la connexion suivante, ou en une passe (on peut recalculer depuis l'ancien hash par force brute contrôlée, hypothèse). |
 | H3 | **Haute (en production)** | **Rate limiting inopérant derrière Render.** Sans `ProxyHeader`, `c.IP()` renvoie l'IP du proxy : la limite de 10 logins par minute devient **globale** (déni de service des vrais utilisateurs) ou nulle selon le proxy. Le compteur est en mémoire et n'est pas partagé entre instances. | `backend/cmd/api/main.go:51-59, 74-77` | `fiber.Config{ProxyHeader: "X-Forwarded-For", EnableTrustedProxyCheck: true, TrustedProxies: …}` et stockage du limiter dans Redis. |
 | M1 | Moyenne | **Annuaire des destinataires partagé entre compagnies.** N'importe quelle compagnie obtient l'`id` et le **nom** d'un destinataire à partir de son numéro, y compris un nom saisi par une compagnie concurrente. | `backend/internal/handlers/destinataires.go:21-25` | Restreindre aux destinataires ayant déjà une course chez la compagnie appelante, ou cloisonner `destinataires` par `compagnie_id`. |
-| M2 | Moyenne | **N'importe qui peut créer une compagnie** et obtenir un tenant complet, sans facturation ni validation. | `cmd/api/main.go:79`, `handlers/auth.go:45` | Désactiver la route en production, ou exiger un code d'invitation émis par Fiyen. |
+| M2 | Moyenne | **N'importe qui peut créer une compagnie** et obtenir un tenant complet, sans facturation ni validation. | `cmd/api/main.go:79`, `handlers/auth.go:45` | Désactiver la route en production, ou exiger un code d'invitation émis par Toolé. |
 | M3 | Moyenne | **Visibilité « personnelle » non appliquée au détail.** Le filtre existe sur la liste (`courses_partenaire.go:337`) mais pas sur `GET /commandes/:id`, le reçu, le trajet ni le lien de partage : un collaborateur lit les commandes d'un collègue s'il connaît leur id. | `backend/internal/handlers/courses_partenaire.go:435-466`, `recu.go`, `trajet.go`, `lien_partage.go` | Factoriser le filtre de visibilité dans une seule fonction, appelée par toutes ces routes. |
 | M4 | Moyenne | **Le livreur peut annuler seul** une course assignée ou récupérée : les transitions ne dépendent pas du rôle. | `backend/internal/models/models.go:53-57`, `handlers/courses.go:227` | Une table de transitions par rôle. Pour le livreur, remplacer l'annulation par « signaler un problème ». |
 | M5 | Moyenne | **Énumération des comptes.** Message 409 explicite à l'inscription (`auth.go:92`, `auth.go:222-223`, qui révèle même « ce numéro a déjà reçu des livraisons »). Au login, bcrypt n'est pas exécuté quand le compte n'existe pas, d'où un écart de temps mesurable (`auth.go:150`). | `backend/internal/handlers/auth.go` | Message générique, et un bcrypt factice quand le compte est absent. |
@@ -136,13 +136,13 @@ Cible : chaleureuse et populaire, vert forêt, moutarde, crème, brillance, gran
 | Écart | Impact | Où |
 | --- | --- | --- |
 | Le destinataire doit **créer un compte** pour suivre son colis (et ne le peut pas si son numéro est déjà connu). Glovo ou Uber envoient un simple lien. | Le suivi client, argument de vente principal, est inutilisable dans le flux réel. | `app-client/src/Login.tsx`, `auth.go:221` |
-| Pas de **landing** Fiyen pour vendre aux compagnies (offres, 3 paliers, démo, contact). | Rien à montrer au client pilote en dehors des démos HTML statiques. | — |
+| Pas de **landing** Toolé pour vendre aux compagnies (offres, 3 paliers, démo, contact). | Rien à montrer au client pilote en dehors des démos HTML statiques. | — |
 | `app-client` et `app-partenaire` ne sont **pas des PWA** (pas de manifeste ni de service worker ; seule `app-livreur` en a). | Pas d'installation sur l'écran d'accueil, pas de coquille hors ligne. | `app-client/public/`, `app-partenaire/` |
 | Fond de carte avec le filigrane CARTO « API KEY REQUIRED » sur les 3 cartes. | Paraît cassé en démo client. | `CarteFlotte.tsx`, `CarteSuivi.tsx`, `CarteTrajet.tsx` |
 | Règle `.icone` absente de `app-client` et `dashboard` (icônes noires à taille intrinsèque hors de la navigation). | Défaut visuel connu, non corrigé. | `app-client/src/index.css`, `dashboard/src/index.css` |
 | Dashboard : pas d'action « annuler », « réassigner » ou « désactiver un livreur ». | Le dispatcheur du client pilote reste bloqué au premier imprévu. | `dashboard/src/pages/Courses.tsx`, `Livreurs.tsx` |
 | Aucune **ETA** ni distance restante sur le suivi. | Côté grand public, c'est l'information la plus attendue. | `app-client/src/EcranClient.tsx` |
-| Pas de **marque blanche** : le destinataire voit « Fiyen ». Décidé : chaque compagnie apparaît sous **son propre nom et logo** (P1, effort M : nom, logo et couleur d'accent par compagnie dans les apps client et partenaire, le reçu et le lien partagé). | Exigence du client pilote. | — |
+| Pas de **marque blanche** : le destinataire voit « Toolé ». Décidé : chaque compagnie apparaît sous **son propre nom et logo** (P1, effort M : nom, logo et couleur d'accent par compagnie dans les apps client et partenaire, le reçu et le lien partagé). | Exigence du client pilote. | — |
 | Feuilles CSS massives (`dashboard/src/index.css` : 1 778 lignes) sans découpage par composant. | Coût de maintenance, risque de régression visuelle. | — |
 
 Non évalué faute d'affichage : le rendu réel sur un téléphone de 360 px, la qualité de la brillance et l'impression « grand public ». À faire lors d'une revue visuelle sur appareil.

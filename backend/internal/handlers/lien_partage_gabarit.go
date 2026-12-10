@@ -13,7 +13,7 @@ const gabaritRecuPartage = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>{{.Numero}} — Fiyen</title>
+<title>{{.Numero}} — Toolé</title>
 <style>
   :root {
     color-scheme: light;

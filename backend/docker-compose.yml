@@ -1,27 +1,27 @@
 services:
   postgres:
     image: postgis/postgis:16-3.4
-    container_name: fiyen-postgres
+    container_name: toole-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: fiyen
-      POSTGRES_PASSWORD: fiyen_dev_password
-      POSTGRES_DB: fiyen
+      POSTGRES_USER: toole
+      POSTGRES_PASSWORD: toole_dev_password
+      POSTGRES_DB: toole
     ports:
       # Lié à 127.0.0.1 : sans cela, la base est joignable depuis tout le réseau
       # local (wifi partagé) avec un mot de passe de développement connu.
       - "127.0.0.1:55020:5432"
     volumes:
-      - fiyen_postgres_data:/var/lib/postgresql/data
+      - toole_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fiyen -d fiyen"]
+      test: ["CMD-SHELL", "pg_isready -U toole -d toole"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    container_name: fiyen-redis
+    container_name: toole-redis
     restart: unless-stopped
     ports:
       # Redis tourne sans mot de passe : il ne doit être joignable que d'ici.
@@ -33,4 +33,4 @@ services:
       retries: 10
 
 volumes:
-  fiyen_postgres_data:
+  toole_postgres_data:

@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/masquage"
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/masquage"
+	"toole-backend/internal/testdb"
 )
 
 // Ces tests portent la garantie centrale du produit : aucun numéro réel ne

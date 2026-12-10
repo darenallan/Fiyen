@@ -1,8 +1,8 @@
-# Brief Fiyen — 09/12/2026
+# Brief Toolé — 09/12/2026
 
-Décisions du 09/12 : numéro du destinataire conservé chiffré, jamais donné au livreur ; mobile money uniquement ; paliers et compagnies gérés par l'admin Fiyen ; chaque compagnie sous son propre nom (le client pilote n'est pas Elgo).
+Décisions du 09/12 : numéro du destinataire conservé chiffré, jamais donné au livreur ; mobile money uniquement ; paliers et compagnies gérés par l'admin Toolé ; chaque compagnie sous son propre nom (le client pilote n'est pas Elgo).
 
-Détails, fichiers et lignes : voir `AUDIT_FIYEN.md`.
+Détails, fichiers et lignes : voir `AUDIT_TOOLE.md`.
 
 ## État global
 
@@ -38,4 +38,4 @@ Le socle est solide : backend Go bien cloisonné par compagnie, 175 tests d'int�
 | J9 | APK Expo sur 2 ou 3 téléphones réels : arrière-plan, batterie, données. Réglages GPS selon l'état du livreur. |
 | J10 | Déploiement Render (blueprint, migrations au déploiement, offre payante), clé de tuiles, revue visuelle sur mobile, démo au client pilote. |
 
-Hors de ces 2 semaines : passerelle voix et SMS (dépend du contrat Africa's Talking), rôle dispatcheur, back-office admin Fiyen (création des compagnies, saisie des 3 paliers), facturation, marque propre à chaque compagnie.
+Hors de ces 2 semaines : passerelle voix et SMS (dépend du contrat Africa's Talking), rôle dispatcheur, back-office admin Toolé (création des compagnies, saisie des 3 paliers), facturation, marque propre à chaque compagnie.

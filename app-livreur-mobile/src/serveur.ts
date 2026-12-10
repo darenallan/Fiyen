@@ -10,7 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { normaliserUrlServeur, urlWebSocketDepuis } from './serveurLogique';
 
-const CLE = 'fiyen_serveur_api';
+const CLE = 'toole_serveur_api';
 
 export const URL_PAR_DEFAUT = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8090';
 
@@ -54,7 +54,7 @@ export async function definirServeur(url: string | null): Promise<void> {
   chargement = Promise.resolve(courante);
 }
 
-/** Vérifie qu'un serveur Fiyen répond à cette adresse (5 s au plus). */
+/** Vérifie qu'un serveur Toolé répond à cette adresse (5 s au plus). */
 export async function testerServeur(url: string): Promise<boolean> {
   const controle = new AbortController();
   const minuteur = setTimeout(() => controle.abort(), 5000);

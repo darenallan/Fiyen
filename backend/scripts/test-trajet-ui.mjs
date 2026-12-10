@@ -160,7 +160,7 @@ verifier(
 
 const CHROME =
   process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PROFIL = path.join(os.tmpdir(), `fiyen-trajet-ui-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-trajet-ui-${Date.now()}`);
 
 const chrome = spawn(CHROME, [
   '--headless=new',
@@ -287,9 +287,9 @@ try {
   const partenaire = await ouvrirOnglet();
   await partenaire.aller(PARTENAIRE);
   await partenaire.evaluer(
-    'localStorage.setItem("fiyen_partenaire_token", ' +
+    'localStorage.setItem("toole_partenaire_token", ' +
       JSON.stringify(jetonPartenaire) +
-      '); localStorage.setItem("fiyen_partenaire_refresh", ' +
+      '); localStorage.setItem("toole_partenaire_refresh", ' +
       JSON.stringify(cnxPartenaire.json.refresh_token ?? '') +
       ');'
   );
@@ -333,7 +333,7 @@ try {
     !!document.querySelector('.leaflet-container path.leaflet-interactive')
   `);
   verifier('un tracé (polyline ou marqueur) est dessiné sur la carte', traceVisible === true, String(traceVisible));
-  await partenaire.capturer('fiyen-trajet-partenaire.png');
+  await partenaire.capturer('toole-trajet-partenaire.png');
 
   // Masquer referme sans tout casser.
   const clicMasquer = await partenaire.evaluer(`
@@ -354,9 +354,9 @@ try {
   const dash = await ouvrirOnglet();
   await dash.aller(DASHBOARD);
   await dash.evaluer(
-    'localStorage.setItem("fiyen_token", ' +
+    'localStorage.setItem("toole_token", ' +
       JSON.stringify(jetonCompagnie) +
-      '); localStorage.setItem("fiyen_refresh", ' +
+      '); localStorage.setItem("toole_refresh", ' +
       JSON.stringify(insc.json.refresh_token ?? '') +
       ');'
   );
@@ -390,7 +390,7 @@ try {
     !!document.querySelector('.leaflet-container path.leaflet-interactive')
   `);
   verifier('le tracé est dessiné côté dashboard aussi', traceDashVisible === true, String(traceDashVisible));
-  await dash.capturer('fiyen-trajet-dashboard.png');
+  await dash.capturer('toole-trajet-dashboard.png');
 
   console.log('');
   console.log(`${reussis} réussis, ${echoues} échoués`);

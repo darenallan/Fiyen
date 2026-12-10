@@ -122,7 +122,7 @@ console.log(`Course ${courseID.slice(0, 8)} en route, prête à être remise.`);
 
 const CHROME =
   process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PROFIL = path.join(os.tmpdir(), `fiyen-remise-ui-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-remise-ui-${Date.now()}`);
 
 const chrome = spawn(CHROME, [
   '--headless=new',
@@ -264,9 +264,9 @@ async function signer(boite) {
 try {
   await aller(LIVREUR);
   await evaluer(
-    'localStorage.setItem("fiyen_livreur_token", ' +
+    'localStorage.setItem("toole_livreur_token", ' +
       JSON.stringify(jetonLivreur) +
-      '); localStorage.setItem("fiyen_livreur_refresh", ' +
+      '); localStorage.setItem("toole_livreur_refresh", ' +
       JSON.stringify(cnx.json.refresh_token ?? '') +
       ');'
   );
@@ -337,7 +337,7 @@ try {
     sid
   );
   if (vue.result?.data) {
-    const chemin = path.join(os.tmpdir(), 'fiyen-remise.png');
+    const chemin = path.join(os.tmpdir(), 'toole-remise.png');
     fs.writeFileSync(chemin, Buffer.from(vue.result.data, 'base64'));
     console.log(`  capture : ${chemin}`);
   }

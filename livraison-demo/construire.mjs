@@ -18,25 +18,25 @@ const ici = fileURLToPath(new URL('.', import.meta.url));
 const racine = join(ici, '..');
 
 const APPS = {
-  'app-livreur': { sortie: 'Fiyen-livreur-demo.html', titre: 'Fiyen — App livreur (démonstration)' },
-  'app-client': { sortie: 'Fiyen-destinataire-demo.html', titre: 'Fiyen — Suivi destinataire (démonstration)' },
-  'app-partenaire': { sortie: 'Fiyen-partenaire-demo.html', titre: 'Fiyen — Espace partenaire (démonstration)' },
+  'app-livreur': { sortie: 'Toole-livreur-demo.html', titre: 'Toolé — App livreur (démonstration)' },
+  'app-client': { sortie: 'Toole-destinataire-demo.html', titre: 'Toolé — Suivi destinataire (démonstration)' },
+  'app-partenaire': { sortie: 'Toole-partenaire-demo.html', titre: 'Toolé — Espace partenaire (démonstration)' },
   // Même application, profil « particulier » : on arrive par le lien de la
   // compagnie et on demande un livreur sans avoir de compte.
   particulier: {
     dossier: 'app-partenaire',
-    sortie: 'Fiyen-particulier-demo.html',
-    titre: 'Fiyen — Demander un livreur (démonstration)',
+    sortie: 'Toole-particulier-demo.html',
+    titre: 'Toolé — Demander un livreur (démonstration)',
     env: { VITE_DEMO_PROFIL: 'particulier' },
   },
   // Profil « kg » : un grossiste facturé au kilo par la compagnie.
   kg: {
     dossier: 'app-partenaire',
-    sortie: 'Fiyen-facturation-kg-demo.html',
-    titre: 'Fiyen — Facturation au kilo (démonstration)',
+    sortie: 'Toole-facturation-kg-demo.html',
+    titre: 'Toolé — Facturation au kilo (démonstration)',
     env: { VITE_DEMO_PROFIL: 'kg' },
   },
-  dashboard: { sortie: 'Fiyen-dashboard-demo.html', titre: null },
+  dashboard: { sortie: 'Toole-dashboard-demo.html', titre: null },
 };
 
 const demandees = process.argv.slice(2);
@@ -51,7 +51,7 @@ for (const nom of aConstruire) {
   if (nom === 'dashboard') {
     // Le dashboard a son propre script (antérieur), on le réutilise tel quel.
     execSync('node scripts/build-demo.mjs', { cwd: dossier, stdio: 'inherit' });
-    copyFileSync(join(dossier, 'dist-demo', 'fiyen-demo.html'), join(ici, app.sortie));
+    copyFileSync(join(dossier, 'dist-demo', 'toole-demo.html'), join(ici, app.sortie));
     console.log(`→ ${app.sortie}`);
     continue;
   }

@@ -2,8 +2,8 @@ import { MODE_DEMO, repondreDemo, ErreurDemo, csvDemo } from './demo';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8090';
 
-const CLE_TOKEN = 'fiyen_token';
-const CLE_REFRESH = 'fiyen_refresh';
+const CLE_TOKEN = 'toole_token';
+const CLE_REFRESH = 'toole_refresh';
 
 /**
  * Marge avant expiration à partir de laquelle on renouvelle sans attendre.

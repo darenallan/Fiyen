@@ -77,7 +77,7 @@ if (absents.length) {
 
 const CHROME =
   process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PROFIL = path.join(os.tmpdir(), `fiyen-masquage-ui-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-masquage-ui-${Date.now()}`);
 
 const chrome = spawn(CHROME, [
   '--headless=new',

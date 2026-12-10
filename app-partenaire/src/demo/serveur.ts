@@ -217,7 +217,7 @@ function creer(
  * et sans historique. La démo commence vide, comme pour un vrai nouveau client.
  */
 const PARTICULIER = PROFIL_DEMO === 'particulier';
-const COMPAGNIE_DEMO = 'Fiyen Démo';
+const COMPAGNIE_DEMO = 'Toolé Démo';
 /** Comptes ouverts pendant la démo : téléphone → nom. */
 const inscrits = new Map<string, string>();
 
@@ -662,8 +662,8 @@ installer({
     }
     if ((m = chemin.match(/^\/api\/commandes\/([^/]+)\/lien-partage$/)) && methode === 'POST') {
       return {
-        url: `https://fiyen.example/r/demo-${m[1].slice(-8)}`,
-        url_suivi: `https://fiyen.example/suivi/demo-${m[1].slice(-8)}`,
+        url: `https://toole.example/r/demo-${m[1].slice(-8)}`,
+        url_suivi: `https://toole.example/suivi/demo-${m[1].slice(-8)}`,
         expire_le: new Date(Date.now() + 90 * 86_400_000).toISOString(),
       };
     }

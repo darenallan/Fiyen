@@ -4,8 +4,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/masquage"
-	"fiyen-backend/internal/middleware"
+	"toole-backend/internal/masquage"
+	"toole-backend/internal/middleware"
 )
 
 // erreurMasquage traduit les erreurs du domaine en réponses HTTP.

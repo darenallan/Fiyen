@@ -14,7 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from './api';
 import { enregistrerPush, type EtatPush, type Permission } from './push';
 
-const CLE_JETON = 'fiyen_jeton_push';
+const CLE_JETON = 'toole_jeton_push';
 const CANAL = 'courses';
 
 // Application ouverte : une assignation s'affiche quand même en bannière,

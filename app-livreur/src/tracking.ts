@@ -1,6 +1,6 @@
 import { urlWebSocketPosition, assurerJetonFrais } from './api';
 
-const CLE_FILE_ATTENTE = 'fiyen_positions_en_attente';
+const CLE_FILE_ATTENTE = 'toole_positions_en_attente';
 
 /** Cadence d'envoi, dans la fourchette 3-5s prévue au cahier des charges. */
 const INTERVALLE_ENVOI_MS = 4000;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api/client';
-// ConfigTarifaire : à réimporter avec le bloc « Votre abonnement Fiyen ».
+// ConfigTarifaire : à réimporter avec le bloc « Votre abonnement Toolé ».
 import type { DashboardStats } from '../api/types';
 import { Compteur } from '../components/Compteur';
 
@@ -71,7 +71,7 @@ function Repartition({ parts }: { parts: { libelle: string; valeur: number; coul
 export function Dashboard() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   // MASQUÉ pour le moment, à la demande du client : le bloc « Votre abonnement
-  // Fiyen » (abonnement mensuel, livreurs inclus, commission) ne doit pas
+  // Toolé » (abonnement mensuel, livreurs inclus, commission) ne doit pas
   // apparaître. Pour le rétablir, décommenter cet état, l'appel à
   // /api/dashboard/config-tarifaire plus bas, le bloc JSX en fin de page, et
   // réimporter ConfigTarifaire.
@@ -84,7 +84,7 @@ export function Dashboard() {
       .then(setStats)
       .catch((err) => setErreur(err instanceof ApiError ? err.message : 'Serveur injoignable. Vérifiez la connexion internet, puis rechargez la page.'));
 
-    // MASQUÉ (voir plus haut) : abonnement Fiyen.
+    // MASQUÉ (voir plus haut) : abonnement Toolé.
     // api
     //   .get<ConfigTarifaire>('/api/dashboard/config-tarifaire')
     //   .then(setConfig)
@@ -174,7 +174,7 @@ export function Dashboard() {
       {/* MASQUÉ pour le moment, à la demande du client — voir le commentaire
           sur l'état `config` en haut du composant.
       <div className="carte">
-        <h2>Votre abonnement Fiyen</h2>
+        <h2>Votre abonnement Toolé</h2>
         {config ? (
           <div className="grille-stats">
             <div className="stat">

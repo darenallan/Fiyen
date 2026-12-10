@@ -1,4 +1,4 @@
-# Fiyen Delivery — plateforme de livraison B2B (Burkina Faso)
+# Toolé Delivery — plateforme de livraison B2B (Burkina Faso)
 
 Ce fichier sert de contexte permanent pour Claude Code sur ce projet. Il résume les décisions déjà actées — ne pas les redemander, les appliquer.
 
@@ -8,7 +8,11 @@ Plateforme B2B (SaaS) destinée aux **compagnies de livraison existantes** au Bu
 
 Ce projet est indépendant de mes autres projets (Sanhia, BarkaPay, etc.) — ne pas mélanger le code, les conventions ou l'infra.
 
-> **⚠️ Ce n'est PAS une marketplace.** Il n'y a ni commerce, ni catalogue de produits, ni panier, ni checkout, ni promotions — et il n'y en aura pas en V1. **C'est la compagnie qui crée la course pour le client**, lequel ne commande pas depuis l'application. Toute demande de refonte inspirée d'Uber Eats / DoorDash doit être confrontée à ce point avant d'être appliquée : ces écrans n'existent pas et les inventer supposerait des données fictives.
+> **Nom : Toolé (anciennement Fiyen, renommé le 10/12/2026).** Toolé est la marque d'ensemble : **ce dépôt en est le volet livraison**, et une **marketplace Toolé** est construite à part, par une autre session, dans un projet séparé. Elle commande ses livraisons ici **comme un compte partenaire** (`POST /api/commandes`, `GET /api/commandes/estimation`), sans étendre ce schéma. L'app client devra un jour ouvrir la marketplace : ce sera un lien ou un écran qui consomme *son* API, pas des tables de catalogue ici.
+>
+> Dans le code, l'identifiant est `toole` (sans accent : paquets, conteneurs, `bf.toole.livreur`). **Trois « fiyen » restent volontairement** : les libellés de dérivation `fiyen/telephone/...` (`util/telephone.go`, `seed-demo.mjs`) — les changer rendrait illisibles tous les hashes et numéros chiffrés existants — et le `slug` Expo `fiyen-livreur`, lié au projet EAS.
+
+> **⚠️ Ce dépôt n'est PAS une marketplace.** Il n'y a ni commerce, ni catalogue de produits, ni panier, ni checkout, ni promotions — et il n'y en aura pas en V1. **C'est la compagnie qui crée la course pour le client**, lequel ne commande pas depuis l'application. Toute demande de refonte inspirée d'Uber Eats / DoorDash doit être confrontée à ce point avant d'être appliquée : ces écrans n'existent pas et les inventer supposerait des données fictives.
 
 ## Modèle économique
 
@@ -45,8 +49,8 @@ Hors périmètre V1 (Phase 2+) : attribution automatique intelligente, notation,
 | Composant | Choix | Dossier |
 | --- | --- | --- |
 | Backend | Go (Fiber), API REST + WebSocket | `backend/` |
-| Base de données | PostgreSQL + PostGIS | conteneur `fiyen-postgres` |
-| Cache / pub-sub temps réel | Redis | conteneur `fiyen-redis` |
+| Base de données | PostgreSQL + PostGIS | conteneur `toole-postgres` |
+| Cache / pub-sub temps réel | Redis | conteneur `toole-redis` |
 | Dashboard compagnie | React + Vite + Leaflet | `dashboard/` |
 | App livreur (PWA) | React + Vite | `app-livreur/` |
 | App livreur (natif) | Expo / React Native | `app-livreur-mobile/` |
@@ -99,7 +103,7 @@ Mot de passe commun : `motdepasse123`.
 
 | Rôle | Téléphone |
 | --- | --- |
-| Compagnie « Fiyen Démo » | `+22670001000` |
+| Compagnie « Toolé Démo » | `+22670001000` |
 | Livreur Salif Traoré (a une course assignée) | `+22670001001` |
 | Livreur Aminata Zongo | `+22670001002` |
 | Cliente Awa Ouédraogo | `+22670001003` |
@@ -372,9 +376,9 @@ notification perdue est rattrapée par `RapprocherPeriodiquement` (toutes les
 
 **Décisions ouvertes** : quel agrégateur (CinetPay couvre Orange Money BF et
 Moov Money BF ; LigdiCash est burkinabè ; PayDunya aussi annoncé) ; **à qui
-va l'argent** — un compte marchand par compagnie (recommandé : Fiyen n'a pas
+va l'argent** — un compte marchand par compagnie (recommandé : Toolé n'a pas
 à détenir les fonds de ses clients, ce qui relèverait d'un agrément BCEAO) ou
-un compte Fiyen reversé ; paiement par le **destinataire** à la remise
+un compte Toolé reversé ; paiement par le **destinataire** à la remise
 (l'équivalent du paiement à la livraison), non fait.
 
 Tests : 9 tests d'intégration (`paiement_test.go`, agrégateur factice signant
@@ -587,7 +591,7 @@ Contrôles d'accès : seules les deux extrémités de la course accèdent au can
 Les tests Go sont des tests **d'intégration**, pas des tests à bouchons : les
 garanties d'accès sont portées par le SQL lui-même, qu'un faux dépôt ne
 prouverait pas. Sans base ni Redis ils s'**ignorent** pour que `go test ./...`
-reste exécutable partout ; `FIYEN_TESTS_INTEGRATION=1` rend cette absence
+reste exécutable partout ; `TOOLE_TESTS_INTEGRATION=1` rend cette absence
 fatale — à poser dans la CI, sinon elle passerait au vert sans rien vérifier.
 
 Le script d'interface commence par **s'auto-contrôler** : il vérifie que son
@@ -599,7 +603,7 @@ démonstration.
 ## Système de design
 
 Direction : **vert forêt & moutarde**, registre chaleureux-populaire, avec brillance.
-Source : la maquette `fiyen-v3-vert-moutarde.html` à la racine, fournie par le client — s'y référer avant toute évolution visuelle.
+Source : la maquette `toole-v3-vert-moutarde.html` à la racine, fournie par le client — s'y référer avant toute évolution visuelle.
 
 Référence d'implémentation : **`app-client/src/index.css`**. Les jetons sont **recopiés** dans `app-livreur/`, `dashboard/` et `app-livreur-mobile/src/theme.ts` (projets Vite indépendants) — toute évolution doit être répercutée aux quatre endroits. Un workspace npm réglerait cette dette si le projet grandit.
 
@@ -637,6 +641,35 @@ Navigation basse à 3 onglets sur les deux apps mobiles : Suivi/Commandes/Profil
 
 > La maquette montre un encart livreur avec nom, plaque et **bouton d'appel**, ainsi que des données (ETA, gains du jour, ponctualité) qui n'existent pas dans le produit. Ne pas les reprendre : le bouton d'appel **contredirait la garantie de masquage**, et le reste demanderait des données fictives. Le contact passe par la messagerie masquée.
 
+### Icônes et marque
+
+**Une seule source** : `node marque/generer-icones.mjs` dessine le glyphe (T
+moutarde, accent rust = le « é », police Baloo 2) en HTML et le fait rendre par
+Chrome sans interface dans toutes les tailles, vers `marque/sortie/`. Les PNG
+sont ensuite **recopiés** dans `app-livreur-mobile/assets/` et dans le
+`public/` des quatre apps web — à refaire après toute retouche du dessin. Les
+icônes de modèle (A bleu d'Expo, éclair violet de Vite) ont toutes été retirées
+le 10/12/2026 ; n'en réintroduire aucune.
+
+- Les manifestes PWA d'`app-client` et `app-partenaire` n'ont **pas** de
+  service worker : un cache hors ligne servirait un suivi de livraison périmé.
+- Toucher aux icônes d'`app-livreur` impose d'incrémenter `CACHE` dans son
+  `sw.js`, sinon les livreurs installés gardent les anciennes.
+
+## Builds de l'app livreur (EAS)
+
+| Profil | API | HTTP en clair | Pour |
+| --- | --- | --- | --- |
+| `preview` | IP du poste sur le wifi | oui | essayer sur son téléphone |
+| `demo` | aucune (`EXPO_PUBLIC_DEMO=1`) | oui | démonstration hors ligne |
+| `pilote` | `https://toole-api.onrender.com` | **non** | les livreurs du client |
+
+`app.config.js` coupe `usesCleartextTraffic` quand `TOOLE_PRODUCTION=1`
+(posé par le profil `pilote`) : une build livrée ne parle qu'en HTTPS. Le
+profil `pilote` produit un **APK** (pas de Play Store au pilote) et incrémente
+le numéro de version tout seul. **Il ne sert à rien tant que l'API n'est pas
+déployée** à cette adresse.
+
 ## Déploiement
 
 `render.yaml` à la racine, mode d'emploi dans `HEBERGEMENT.md` §0. **Rien
@@ -669,7 +702,7 @@ n'est encore déployé** : la création du compte et des secrets revient à Dare
 
 Deux réglages sans lesquels la CI serait décorative :
 
-- **`FIYEN_TESTS_INTEGRATION=1`** : sans lui, les tests d'intégration
+- **`TOOLE_TESTS_INTEGRATION=1`** : sans lui, les tests d'intégration
   s'ignorent quand la base manque et tout passe au vert sans rien vérifier.
 - **`tsc -b`** et non `tsc --noEmit` : le `tsconfig.json` de ces projets Vite
   déclare `"files": []` et délègue à des *project references*. Sans `-b`, `tsc`
@@ -762,9 +795,9 @@ lancée avec `JWT_DUREE_MINUTES=1`.
   projet sont des tracés sans attribut de peinture : sans règle, le navigateur
   applique son défaut — aplat noir, taille intrinsèque (79 px mesurés). La
   règle n'existait nulle part que sous `.nav-bas`, donc seule la navigation
-  était correcte. Corrigé dans `app-partenaire` et `app-livreur` ; `app-client`
-  et `dashboard` ont le même trou, non corrigé faute de l'avoir constaté à
-  l'écran sur chacun.
+  était correcte. Corrigé dans `app-partenaire` et `app-livreur` ; depuis le
+  10/12/2026, aussi dans `app-client` et `dashboard`, où aucune icône visible
+  n'en souffrait encore — la règle y sert de filet.
 - `react-router-dom` (dashboard) remonte des CVE liées au SSR/RSC — sans objet ici, SPA cliente pure.
 - **MCP 21st installé, mais compte en offre gratuite : 2 récupérations de code par jour** (`mcp__21st__get_usage`). Les recherches et les aperçus sont gratuits et illimités.
   - Les composants du catalogue sont en **shadcn/Tailwind**, que ce projet n'utilise pas (CSS + variables custom). Les installer imposerait Tailwind + shadcn : à ne pas faire. **S'en servir comme référence visuelle** — télécharger les `previewUrl` et les regarder — puis adapter au CSS maison.

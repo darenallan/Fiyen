@@ -1,6 +1,6 @@
 // COPIE GÉNÉRÉE depuis livraison-demo/commun/simulateur.ts — ne pas modifier ici.
 /**
- * Faux serveur Fiyen embarqué dans la page — partagé par les démos des apps.
+ * Faux serveur Toolé embarqué dans la page — partagé par les démos des apps.
  *
  * Source unique : `livraison-demo/commun/simulateur.ts`. `construire.mjs` le
  * recopie dans `src/demo/` de chaque app avant le build (projets Vite

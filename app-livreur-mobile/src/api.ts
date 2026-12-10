@@ -10,8 +10,8 @@ import { MODE_DEMO, repondreDemo, ErreurDemo } from './demo';
  * téléphone : en test, c'est l'IP du PC sur le Wi-Fi.
  */
 
-const CLE_TOKEN = 'fiyen_livreur_token';
-const CLE_REFRESH = 'fiyen_livreur_refresh';
+const CLE_TOKEN = 'toole_livreur_token';
+const CLE_REFRESH = 'toole_livreur_refresh';
 
 /**
  * Marge avant expiration à partir de laquelle on renouvelle sans attendre.

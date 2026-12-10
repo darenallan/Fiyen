@@ -1,4 +1,4 @@
-t# Roadmap Fiyen — point par point
+t# Roadmap Toolé — point par point
 
 Découpage opérationnel de [PLAN-V2-PORTAIL-PARTENAIRES.md](PLAN-V2-PORTAIL-PARTENAIRES.md).
 **Un point = un morceau livrable, vérifiable, qu'on coche.**
@@ -59,7 +59,7 @@ une réponse du client en dernier.
   - *Vérifié* : 8 tests (`sante_test.go`), dont la panne simulée sans arrêter
     les conteneurs ; deux mutations (feu vert de principe, fuite de l'erreur
     brute) font bien échouer les tests. Et en vrai : `docker stop
-    fiyen-postgres` → 503 nommant postgres, redis toujours vert, liveness à 200.
+    toole-postgres` → 503 nommant postgres, redis toujours vert, liveness à 200.
 
 - [x] **D2 — Renommer `clients` → `destinataires`** · 1 j
   - Migrations `0006` (table, colonnes, index, rôle) et `0007` (l'expéditeur
@@ -119,7 +119,7 @@ une réponse du client en dernier.
   - Deux travaux : le backend (Postgres **PostGIS** + Redis en services,
     migrations, `gofmt`, `go vet`, `go test -race`) et les fronts (matrice des
     5 projets, `npm ci`, types, build).
-  - `FIYEN_TESTS_INTEGRATION=1` : sans lui, les tests d'intégration s'ignorent
+  - `TOOLE_TESTS_INTEGRATION=1` : sans lui, les tests d'intégration s'ignorent
     quand la base manque et la CI passe au vert sans rien vérifier. C'est
     arrivé en local pendant 3.4 — ça n'aurait pas été visible ici.
   - `-race` : plusieurs handlers publient en goroutine (notifications,

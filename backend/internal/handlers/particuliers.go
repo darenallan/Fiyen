@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/util"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
+	"toole-backend/internal/util"
 )
 
 // Commande par un particulier.
@@ -48,7 +48,7 @@ var accents = strings.NewReplacer(
 var horsSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
 // CodePublicDepuisNom tire du nom de la compagnie le code de son lien :
-// « Fiyen Démo » → « fiyen-demo ». Même règle que la reprise en SQL de la
+// « Toolé Démo » → « toole-demo ». Même règle que la reprise en SQL de la
 // migration 0015.
 func CodePublicDepuisNom(nom string) string {
 	s := horsSlug.ReplaceAllString(accents.Replace(strings.ToLower(nom)), "-")
