@@ -1,0 +1,159 @@
+[
+ {
+  "nom": "Baskets Hexie Xiziwang",
+  "prix": 6000,
+  "description": "Baskets de ville, plusieurs modèles et coloris en rayon. Réf. LP0004.",
+  "photos": [
+   "a01-1.jpg",
+   "a01-2.jpg",
+   "a01-3.jpg",
+   "a01-4.jpg",
+   "a01-5.jpg",
+   "a01-6.jpg"
+  ]
+ },
+ {
+  "nom": "Pantoufles éponge blanches",
+  "prix": 1800,
+  "description": "Pantoufles ouvertes en éponge. Réf. K105069.",
+  "photos": [
+   "a02-1.jpg",
+   "a02-2.jpg"
+  ]
+ },
+ {
+  "nom": "Pantoufles éponge grises",
+  "prix": 1900,
+  "description": "Pantoufles ouvertes en éponge. Réf. K105048.",
+  "photos": [
+   "a03-1.jpg"
+  ]
+ },
+ {
+  "nom": "Couteaux à fruits, lot de 6",
+  "prix": 1700,
+  "description": "Lame inox, manche noir. Réf. K134028.",
+  "photos": [
+   "a04-1.jpg"
+  ]
+ },
+ {
+  "nom": "Couteaux d'office Danny Home, lot de 4",
+  "prix": 1900,
+  "description": "Lames de 3,5 pouces. Réf. K679780.",
+  "photos": [
+   "a05-1.jpg"
+  ]
+ },
+ {
+  "nom": "Ouvre-bouteille tire-bouchon KT-12",
+  "prix": 800,
+  "description": "Décapsuleur et tire-bouchon. Réf. KK6038012.",
+  "photos": [
+   "a06-1.jpg"
+  ]
+ },
+ {
+  "nom": "Tire-bouchon sommelier inox KT-13",
+  "prix": 1000,
+  "description": "Réf. KK6038062.",
+  "photos": [
+   "a07-1.jpg"
+  ]
+ },
+ {
+  "nom": "Tondeuse Sonifer SF-9758",
+  "prix": 9500,
+  "description": "Tondeuse corps et barbe tout-en-un.",
+  "photos": [
+   "a08-1.jpg"
+  ]
+ },
+ {
+  "nom": "Rasoir électrique Sonifer SF-9679",
+  "prix": 4200,
+  "description": "Rasoir rechargeable.",
+  "photos": [
+   "a09-1.jpg"
+  ]
+ },
+ {
+  "nom": "Câbles de démarrage 1200 A",
+  "prix": 4000,
+  "description": "Pinces de batterie, livrés en sacoche.",
+  "photos": [
+   "a10-1.jpg"
+  ]
+ },
+ {
+  "nom": "Voiture télécommandée Storm 1/14",
+  "prix": 15000,
+  "description": "Radiocommande 2,4 GHz, dès 6 ans.",
+  "photos": [
+   "a11-1.jpg"
+  ]
+ },
+ {
+  "nom": "Compresseur d'air Finder 2,5 CV / 50 L",
+  "prix": 155000,
+  "description": "Compresseur à cuve de 50 litres.",
+  "photos": [
+   "a12-1.jpg",
+   "a12-2.jpg"
+  ]
+ },
+ {
+  "nom": "Armoire rouge sur pieds",
+  "prix": 114000,
+  "description": "Armoire à portes vitrées rondes. Réf. GJG-2.",
+  "photos": [
+   "a13-1.jpg",
+   "a13-2.jpg"
+  ]
+ },
+ {
+  "nom": "Balançoire de jardin 3 places",
+  "prix": 210000,
+  "description": "Structure métal avec toit. Réf. 2018.",
+  "photos": [
+   "a14-1.jpg",
+   "a14-2.jpg"
+  ]
+ },
+ {
+  "nom": "Canapé compressé",
+  "prix": 357000,
+  "description": "Livré compressé sous film. Réf. 25-S31.",
+  "photos": [
+   "a15-1.jpg",
+   "a15-2.jpg"
+  ]
+ },
+ {
+  "nom": "Bureau de direction",
+  "prix": 337000,
+  "description": "Plateau gris anthracite. Réf. DF9351-22.",
+  "photos": [
+   "a16-1.jpg",
+   "a16-2.jpg"
+  ]
+ },
+ {
+  "nom": "Coffre-fort électronique D-820",
+  "prix": 147000,
+  "description": "Serrure à code et clé.",
+  "photos": [
+   "a17-1.jpg",
+   "a17-2.jpg"
+  ]
+ },
+ {
+  "nom": "Coffre-fort électronique D-720",
+  "prix": 129000,
+  "description": "Serrure à code et clé.",
+  "photos": [
+   "a18-1.jpg",
+   "a18-2.jpg"
+  ]
+ }
+]

@@ -8,3 +8,4 @@ web/.env.local
 web/.env.*.local
 web/android/local.properties
 apk-build.log
+web/dist-demo/
