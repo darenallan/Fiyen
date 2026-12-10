@@ -766,9 +766,9 @@ lancée avec `JWT_DUREE_MINUTES=1`.
   projet sont des tracés sans attribut de peinture : sans règle, le navigateur
   applique son défaut — aplat noir, taille intrinsèque (79 px mesurés). La
   règle n'existait nulle part que sous `.nav-bas`, donc seule la navigation
-  était correcte. Corrigé dans `app-partenaire` et `app-livreur` ; `app-client`
-  et `dashboard` ont le même trou, non corrigé faute de l'avoir constaté à
-  l'écran sur chacun.
+  était correcte. Corrigé dans `app-partenaire` et `app-livreur` ; depuis le
+  10/12/2026, aussi dans `app-client` et `dashboard`, où aucune icône visible
+  n'en souffrait encore — la règle y sert de filet.
 - `react-router-dom` (dashboard) remonte des CVE liées au SSR/RSC — sans objet ici, SPA cliente pure.
 - **MCP 21st installé, mais compte en offre gratuite : 2 récupérations de code par jour** (`mcp__21st__get_usage`). Les recherches et les aperçus sont gratuits et illimités.
   - Les composants du catalogue sont en **shadcn/Tailwind**, que ce projet n'utilise pas (CSS + variables custom). Les installer imposerait Tailwind + shadcn : à ne pas faire. **S'en servir comme référence visuelle** — télécharger les `previewUrl` et les regarder — puis adapter au CSS maison.
