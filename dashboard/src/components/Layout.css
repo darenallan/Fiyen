@@ -77,22 +77,62 @@
     flex-direction: column;
   }
 
+  /* Sur téléphone, les 7 liens passaient sur 3 lignes et la déconnexion
+     prenait une ligne pleine largeur : ~280 px sur 740 avant le moindre
+     contenu (revue mobile, J10). Marque et déconnexion partagent désormais
+     une ligne, et la navigation tient sur une seule rangée qui défile. */
   .barre-laterale {
     width: 100%;
     height: auto;
     position: static;
     border-right: none;
     border-bottom: 1px solid var(--creme-2);
-    padding: 18px 16px;
+    padding: 14px 16px 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'marque sortie'
+      'nav nav';
+    align-items: center;
+    row-gap: 10px;
   }
 
   .barre-laterale .marque-bloc {
-    margin-bottom: 18px;
+    grid-area: marque;
+    margin-bottom: 0;
+  }
+
+  .barre-laterale > button {
+    grid-area: sortie;
+    width: auto;
+    min-height: 44px;
+    padding: 8px 16px;
   }
 
   .barre-laterale nav {
+    grid-area: nav;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Fondu à droite : signale qu'il reste des liens hors de l'écran. */
+    mask-image: linear-gradient(90deg, #000 88%, transparent);
+  }
+
+  .barre-laterale nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Espace de fin : le dernier lien peut défiler hors du fondu, sinon
+     « Tarifs » restait à demi effacé même une fois la rangée au bout. */
+  .barre-laterale nav::after {
+    content: '';
+    flex: 0 0 72px;
+  }
+
+  .barre-laterale nav a {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .contenu {

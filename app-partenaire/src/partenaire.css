@@ -76,6 +76,13 @@
   width: 100%;
 }
 
+/* Deux boutons pleine largeur empilés se touchaient (écran de suivi, revue
+   mobile J10), de même que la note qui les suit. */
+.bloc + .bloc,
+.bloc + .aide {
+  margin-top: var(--e-3);
+}
+
 .grand {
   min-height: 60px;
   font-size: 16px;

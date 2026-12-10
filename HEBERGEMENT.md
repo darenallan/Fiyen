@@ -8,7 +8,111 @@
 
 ---
 
-## 1. En bref
+## 0. Déploiement retenu (J10, 10/12/2026) : Render, par blueprint
+
+Tout chez Render, décrit dans [`render.yaml`](render.yaml) à la racine : un
+seul compte, une seule facture, et la base et Redis sur le réseau privé de
+l'API au lieu de traverser Internet. Les options A à C ci-dessous restent
+valables si le coût devient un sujet.
+
+| Ressource | Nom | Offre | Prix (**à vérifier** sur render.com/pricing) |
+| --- | --- | --- | --- |
+| API Go | `fiyen-api` | `0.5c-512mb` | 7 $/mois |
+| PostgreSQL 17 + PostGIS | `fiyen-db` | `0.1c-256mb` | 6 $/mois + stockage |
+| Redis (Key Value) | `fiyen-redis` | `256mb` | ~10 $/mois |
+| Dashboard | `fiyen-app` | site statique | 0 $ |
+| Espace partenaire | `fiyen-partenaire` | site statique | 0 $ |
+| App livreur web | `fiyen-livreur` | site statique | 0 $ |
+| Suivi destinataire | `fiyen-suivi` | site statique | 0 $ |
+
+Environ **23 $/mois** hors stockage et hors abonnement d'espace de travail
+Render. Tout est à **Francfort**, la région Render la plus proche du Burkina.
+
+**Pourquoi l'offre payante pour l'API** : l'offre gratuite se met en veille
+après 15 min (WebSockets coupées, purges et rapprochement des paiements
+arrêtés), et n'a pas de commande de pré-déploiement, donc pas de migrations
+automatiques.
+
+### Ce que fait le blueprint, et pourquoi
+
+- **Migrations au déploiement** : `preDeployCommand: ./bin/migrate` tourne
+  après le build et **avant** la bascule. Si une migration échoue, Render
+  annule le déploiement et l'ancienne version continue de servir. Le binaire
+  retrouve `migrations/` même si la commande ne tourne pas depuis `backend/`.
+- **Sonde sur `/health/live`, pas `/health`** : Render redémarre une instance
+  dont la sonde échoue 60 s. Sur `/health`, une panne de Postgres ferait
+  redémarrer l'API en boucle sans rien réparer.
+- **Déploiement seulement si la CI est verte** (`autoDeployTrigger:
+  checksPass`), et seulement le service dont le dossier a changé
+  (`buildFilter`).
+- **Base et Redis fermés à l'extérieur** (`ipAllowList: []`). Redis passe par
+  le réseau privé (`REDIS_ADDR` = hôte:port), sans mot de passe à gérer.
+- `JWT_SECRET` est généré par Render. **`CLE_TELEPHONE` ne l'est pas** :
+  Render ne produit que du base64, l'API attend 64 caractères hexadécimaux.
+
+### Pas à pas (à faire par Daren)
+
+1. **Pousser le code** sur `github.com/darenallan/Fiyen` (branche `main`,
+   après fusion de `j1-securite`). Vérifier qu'aucun `.env` ne part.
+2. **Générer la clé des numéros** : `openssl rand -hex 32`. La ranger dans le
+   gestionnaire de mots de passe **avant** de continuer : la perdre rend tous
+   les comptes introuvables.
+3. Render → **New → Blueprint** → choisir le dépôt. Render lit `render.yaml`
+   et demande les valeurs marquées `sync: false` :
+   - `CLE_TELEPHONE` : la clé de l'étape 2 ;
+   - `VITE_TUILES_*` : **vides** pour la démo (fond Esri sans clé), voir
+     « Fond de carte » plus bas.
+4. Attendre les 7 ressources. Dans les journaux de `fiyen-api`, la commande
+   de pré-déploiement doit afficher `migrations à jour`. Si `0001` échoue sur
+   PostGIS, le déploiement est annulé : écrire au support Render.
+5. **Vérifier les adresses** : si Render a ajouté un suffixe à un nom (nom
+   déjà pris), corriger `CORS_ORIGINS`, `URL_*` sur `fiyen-api` et
+   `VITE_API_BASE_URL` / `VITE_WS_BASE_URL` sur les 4 sites, puis relancer.
+6. **Contrôle** : `https://fiyen-api.onrender.com/health` doit répondre
+   `"statut":"ok"`, Postgres et Redis à `true`.
+7. **Premier compte** : il n'y a pas encore de back-office admin Fiyen. Créer
+   la compagnie pilote depuis « Créer un compte » du dashboard, puis ses
+   livreurs et partenaires. **Ne pas** lancer `seed-demo.mjs` sur cette base.
+8. **Test de fumée** : §6, point 10, sur un téléphone en 4G.
+9. **APK** : profil `eas.json` pointant sur `https://fiyen-api.onrender.com`
+   (§9), puis essai terrain (`app-livreur-mobile/ESSAI-TERRAIN.md`).
+
+**Démo et pilote ne partagent pas la base.** Pour une démo avec le jeu de
+données, la version sans serveur (`npm run build:demo`) suffit, ou un second
+blueprint avec d'autres noms.
+
+### Fond de carte
+
+Les 6 cartes passent par `fondDeCarte.ts` (recopié dans dashboard,
+app-client, app-partenaire). Sans réglage : fond gris clair **Esri sans clé**,
+le même qu'aujourd'hui, utilisable pour une démo mais **sans contrat**.
+
+Pour la production, un compte développeur **ArcGIS Location Platform** donne
+2 millions de tuiles par mois gratuites, puis 0,15 $ les 1 000 (**à
+vérifier**). Le style « light-gray » du service *Static Basemap Tiles* sert
+des tuiles de 512 px, noms compris :
+
+| Variable (sur les 3 sites à carte) | Valeur |
+| --- | --- |
+| `VITE_TUILES_URL` | gabarit `…/{z}/{y}/{x}` de la documentation Esri, clé comprise (**à vérifier** en créant la clé : le passage de la clé dans l'URL plutôt qu'en en-tête est à confirmer) |
+| `VITE_TUILES_TAILLE` | `512` |
+| `VITE_TUILES_ATTRIBUTION` | la mention exigée par Esri |
+
+Ces valeurs sont **publiques** une fois le site construit : restreindre la clé
+aux domaines des sites dans la console Esri.
+
+### Sauvegardes et retour arrière sur Render
+
+- Render Postgres payant permet une restauration à un instant donné (durée
+  selon l'offre, **à vérifier**). Pour une sauvegarde indépendante (§7),
+  ajouter temporairement l'IP du PC dans « Access Control » de `fiyen-db`,
+  faire le `pg_dump` avec l'URL **externe**, puis retirer l'IP.
+- Retour arrière : bouton « Rollback » de `fiyen-api`. Une migration ne se
+  défait pas : `pg_dump` avant tout déploiement qui en ajoute une.
+
+---
+
+## 1. En bref (options étudiées le 22/10)
 
 | Quoi | Où (proposition) | Coût de départ | Coût « pilote sérieux » |
 | --- | --- | --- | --- |

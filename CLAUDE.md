@@ -52,7 +52,7 @@ Hors périmètre V1 (Phase 2+) : attribution automatique intelligente, notation,
 | App livreur (natif) | Expo / React Native | `app-livreur-mobile/` |
 | App client | React + Vite + Leaflet | `app-client/` |
 | App partenaire | React + Vite + Leaflet | `app-partenaire/` |
-| Hébergement | Cloud type Render, scalable horizontalement | — |
+| Hébergement | Render, par blueprint (API + Postgres + Key Value + 4 sites statiques, Francfort) — voir « Déploiement » | `render.yaml` |
 
 ## Démarrage local
 
@@ -629,12 +629,34 @@ Gestes visuels qui font la direction :
 - **Halo moutarde** en radial dans les blocs sombres, et **balayage lumineux oblique** (`linear-gradient(115deg, …)`) sur les surfaces sombres et les boutons — c'est la « brillance » demandée.
 - **Aucun état ne repose sur la seule couleur** : trait sur l'onglet actif, halo + gras sur l'étape en cours, icône sur les bandeaux d'erreur, légende chiffrée sous la barre de répartition.
 - **Icônes en SVG inline**, ni emoji (rendu variable, ne prend pas la couleur du texte) ni librairie.
-- Cartes en tuiles **CARTO light_all**, désaturées — les routes colorées d'OSM concurrenceraient les marqueurs.
+- Cartes sur fond **gris clair désaturé** (Esri par défaut, `fondDeCarte.ts`) — les routes colorées d'OSM concurrenceraient les marqueurs.
+- Le **balayage lumineux des boutons passe sous le libellé** (`isolation: isolate` + `z-index: -1` sur `button::after`) : posé dessus, il ramenait le texte à ~2,7:1 au milieu du bouton. Ne pas retirer l'un sans l'autre.
 - Animations 160–520 ms, courbe `Expo.out`, entrée en cascade, neutralisées par `prefers-reduced-motion` sans perte d'information.
 
 Navigation basse à 3 onglets sur les deux apps mobiles : Suivi/Commandes/Profil côté client, Service/Courses/Profil côté livreur. **Pas d'onglet « Explorer » ni « Panier »** — voir l'avertissement en tête de fichier.
 
 > La maquette montre un encart livreur avec nom, plaque et **bouton d'appel**, ainsi que des données (ETA, gains du jour, ponctualité) qui n'existent pas dans le produit. Ne pas les reprendre : le bouton d'appel **contredirait la garantie de masquage**, et le reste demanderait des données fictives. Le contact passe par la messagerie masquée.
+
+## Déploiement
+
+`render.yaml` à la racine, mode d'emploi dans `HEBERGEMENT.md` §0. **Rien
+n'est encore déployé** : la création du compte et des secrets revient à Daren.
+
+- **Migrations au déploiement** : `preDeployCommand: ./bin/migrate`, réservé
+  aux offres payantes. Un échec annule le déploiement, l'ancienne version
+  continue. `cmd/migrate` retrouve `migrations/` à côté de son binaire si le
+  dossier courant ne le contient pas (`MIGRATIONS_DIR` sinon) : la doc Render
+  ne dit pas d'où tourne cette commande.
+- **Sonde Render sur `/health/live`** : Render redémarre une instance après
+  60 s d'échec — la brancher sur `/health` redémarrerait l'API à chaque panne
+  de Postgres.
+- `autoDeployTrigger: checksPass` : seul un commit dont la CI est verte part.
+- Base et Key Value fermées à l'extérieur ; Redis par le réseau privé
+  (`REDIS_ADDR` = `hostport`, sans mot de passe).
+- `CLE_TELEPHONE` est saisie à la main (`sync: false`) : Render ne génère que
+  du base64, l'API exige 64 caractères hexadécimaux.
+- Noms de service et adresses `*.onrender.com` sont écrits en dur dans le
+  blueprint : si Render ajoute un suffixe, corriger CORS, `URL_*` et `VITE_*`.
 
 ## Intégration continue
 
@@ -725,7 +747,7 @@ lancée avec `JWT_DUREE_MINUTES=1`.
 - **L'app Expo n'a jamais tourné sur un appareil.** Le protocole d'essai est prêt : `app-livreur-mobile/ESSAI-TERRAIN.md` (8 essais, requêtes SQL de mesure, grille de résultats, réglages des gestionnaires de batterie Tecno/Itel/Infinix). Point à surveiller : le passage au profil « course » est déclenché par l'écran ; écran éteint, il peut attendre la prochaine ouverture de l'app (essai 4). Le bundle Android se construit et le manifeste natif est correct (permissions + `LocationTaskService` en `foregroundServiceType="location"`), mais le suivi en arrière-plan — sa seule raison d'être — n'est pas vérifié. Il faut un *development build* (`npx expo run:android`) ; ça ne marche pas dans Expo Go. À faire en priorité avant de s'appuyer dessus.
 - Depuis un téléphone, `localhost` ne désigne pas la machine de dev : renseigner l'IP LAN dans `EXPO_PUBLIC_API_URL` et l'ajouter à `CORS_ORIGINS`.
 - Jetons de design dupliqués dans 4 projets (voir ci-dessus).
-- **Les tuiles CARTO gratuites affichent un filigrane « API KEY REQUIRED »** (`basemaps.cartocdn.com`, utilisé par `CarteFlotte`, `CarteSuivi` et `CarteTrajet` — les 3 cartes du produit). Remarqué en vérifiant 5.7, pas introduit par ce point : CARTO semble avoir resserré l'usage anonyme de son offre gratuite. Les cartes restent fonctionnelles (marqueurs, tracé, zoom), seul le fond de carte porte le filigrane. À résoudre en obtenant une clé CARTO (ou en changeant de fournisseur de tuiles) avant un usage réel.
+- **Fond de carte sans contrat.** CARTO ne servant plus qu'un filigrane « API KEY REQUIRED », les cartes sont passées au gris clair **Esri sans clé**. Depuis J10, les 6 cartes passent par `fondDeCarte.ts` (recopié dans dashboard, app-client, app-partenaire), réglable au build par `VITE_TUILES_URL` / `_NOMS_URL` / `_TAILLE` / `_ATTRIBUTION`. Brancher une clé (piste : ArcGIS Location Platform, voir HEBERGEMENT.md §0) avant un usage réel ; elle sera publique dans le site, donc à restreindre par domaine.
 - **`dashboard/vite.config.ts` n'avait pas de port fixe**, contrairement aux trois autres apps (`app-livreur`, `app-client`, `app-partenaire`, toutes en `strictPort`). Un port 5173 déjà pris par un autre projet de la machine faisait glisser Vite sur le port suivant libre, en silence — parfois celui d'un projet sans rapport. Corrigé.
 - **La règle CSS `.icone` n'existe que dans `app-partenaire/`.** Les icônes du
   projet sont des tracés sans attribut de peinture : sans règle, le navigateur

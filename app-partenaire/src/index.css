@@ -389,10 +389,17 @@ button {
 }
 
 /* Même balayage lumineux que sur les surfaces sombres. */
+/* Le balayage passe SOUS le libellé : posé dessus, il éclaircissait aussi le
+   texte, tombé à ~2,7:1 au milieu du bouton (revue mobile, J10). */
+button {
+  isolation: isolate;
+}
+
 button::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
   background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.35) 48%, transparent 66%);
 }

@@ -38,7 +38,7 @@ func main() {
 		log.Fatalf("création schema_migrations échouée: %v", err)
 	}
 
-	migrationsDir := "migrations"
+	migrationsDir := dossierMigrations()
 	entries, err := os.ReadDir(migrationsDir)
 	if err != nil {
 		log.Fatalf("lecture du dossier migrations échouée: %v", err)
@@ -89,4 +89,25 @@ func main() {
 	}
 
 	fmt.Println("migrations à jour")
+}
+
+// dossierMigrations trouve le dossier des migrations : MIGRATIONS_DIR s'il est
+// posé, sinon « migrations » dans le dossier courant, sinon à côté du dossier
+// du binaire (backend/bin/migrate → backend/migrations). Le repli existe pour
+// la commande de pré-déploiement de Render, dont la documentation ne dit pas
+// depuis quel dossier elle s'exécute.
+func dossierMigrations() string {
+	if d := os.Getenv("MIGRATIONS_DIR"); d != "" {
+		return d
+	}
+	if info, err := os.Stat("migrations"); err == nil && info.IsDir() {
+		return "migrations"
+	}
+	if exe, err := os.Executable(); err == nil {
+		d := filepath.Join(filepath.Dir(exe), "..", "migrations")
+		if info, err := os.Stat(d); err == nil && info.IsDir() {
+			return d
+		}
+	}
+	return "migrations"
 }
