@@ -12,6 +12,7 @@ import (
 
 	"fiyen-backend/internal/middleware"
 	"fiyen-backend/internal/models"
+	"fiyen-backend/internal/tarifs"
 	"fiyen-backend/internal/util"
 )
 
@@ -63,11 +64,20 @@ type CoursePartenaire struct {
 	CreeParNom       *string             `json:"cree_par_nom,omitempty"`
 	// Prix figé à la commande d'après le barème de la compagnie. Absent quand
 	// aucun barème n'était publié ou qu'il fallait des épingles manquantes.
-	PrixEstime       *int      `json:"prix_estime,omitempty"`
-	Devise           *string   `json:"devise,omitempty"`
-	DistanceEstimeeM *int      `json:"distance_estimee_m,omitempty"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	PrixEstime       *int    `json:"prix_estime,omitempty"`
+	Devise           *string `json:"devise,omitempty"`
+	DistanceEstimeeM *int    `json:"distance_estimee_m,omitempty"`
+	// Facturation au poids. PrixFinal n'existe que si le poids a été corrigé
+	// au retrait : c'est alors lui, et non PrixEstime, qui sera facturé.
+	PoidsDeclareKg  *float64 `json:"poids_declare_kg,omitempty"`
+	PoidsConstateKg *float64 `json:"poids_constate_kg,omitempty"`
+	PrixParKg       *int     `json:"prix_par_kg,omitempty"`
+	PrixFinal       *int     `json:"prix_final,omitempty"`
+	// MotifCloture : pourquoi la compagnie a annulé, ou pourquoi la remise a
+	// échoué. C'est la première question du partenaire devant ces statuts.
+	MotifCloture *string   `json:"motif_cloture,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 type creerCoursePartenaireBody struct {
@@ -88,6 +98,9 @@ type creerCoursePartenaireBody struct {
 
 	DescriptionColis string `json:"description_colis"`
 	Instructions     string `json:"instructions"`
+
+	// Requis si le partenaire est facturé au kilo, facultatif sinon.
+	PoidsKg *float64 `json:"poids_kg"`
 }
 
 // Bornes de saisie. Elles ne protègent pas d'un utilisateur maladroit mais d'un
@@ -162,6 +175,11 @@ func (d *Deps) CreerCoursePartenaire(c *fiber.Ctx) error {
 		!coordonneesValides(body.LatitudeArrivee, body.LongitudeArr) {
 		return fiber.NewError(fiber.StatusBadRequest, "coordonnées hors bornes")
 	}
+	if body.PoidsKg != nil {
+		if err := tarifs.ValiderPoids(*body.PoidsKg); err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
+	}
 
 	ctx := c.Context()
 	tx, err := d.DB.Begin(ctx)
@@ -173,13 +191,23 @@ func (d *Deps) CreerCoursePartenaire(c *fiber.Ctx) error {
 	// Destinataire : retrouvé par son numéro, créé s'il est nouveau. Le nom est
 	// rafraîchi au passage — c'est celui de la dernière commande qui fait foi,
 	// le partenaire ayant pu corriger une faute de frappe.
-	telephoneHash := util.HashTelephone(body.DestinataireTelephone)
+	normalise, telephoneHash, errTel := hacherTelephone(body.DestinataireTelephone)
+	if errTel != nil {
+		return errTel
+	}
+	// Le numéro chiffré est rafraîchi avec le nom. C'est lui que le relais
+	// d'appel et de SMS utilisera — jamais le livreur, qui ne le voit pas.
+	telephoneChiffre, errChiffre := util.ChiffrerTelephone(normalise)
+	if errChiffre != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
+	}
 	var destinataireID uuid.UUID
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO destinataires (nom, telephone_hash) VALUES ($1, $2)
-		ON CONFLICT (telephone_hash) DO UPDATE SET nom = EXCLUDED.nom
+		INSERT INTO destinataires (nom, telephone_hash, telephone_chiffre) VALUES ($1, $2, $3)
+		ON CONFLICT (telephone_hash) DO UPDATE
+		SET nom = EXCLUDED.nom, telephone_chiffre = EXCLUDED.telephone_chiffre
 		RETURNING id
-	`, body.DestinataireNom, telephoneHash).Scan(&destinataireID); err != nil {
+	`, body.DestinataireNom, telephoneHash, telephoneChiffre).Scan(&destinataireID); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "enregistrement du destinataire échoué")
 	}
 
@@ -188,13 +216,19 @@ func (d *Deps) CreerCoursePartenaire(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, "attribution du numéro échouée")
 	}
 
-	// Le prix est calculé **dans la transaction**, sur la version du barème
+	// Le prix est calculé **dans la transaction**, sur la version du tarif
 	// lue ici même : celle que porte la commande est celle qui a servi.
-	bareme, err := baremeEnVigueur(ctx, tx, *claims.CompagnieID)
+	est, _, err := estimerPourPartenaire(ctx, tx, *claims.CompagnieID, *claims.PartenaireID,
+		body.LatitudeDepart, body.LongitudeDep, body.LatitudeArrivee, body.LongitudeArr, body.PoidsKg)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "lecture du barème échouée")
+		return fiber.NewError(fiber.StatusInternalServerError, "lecture du tarif échouée")
 	}
-	est := estimer(bareme, body.LatitudeDepart, body.LongitudeDep, body.LatitudeArrivee, body.LongitudeArr)
+	// Facturé au kilo sans poids : on refuse plutôt que de créer une course
+	// qu'on ne saurait pas facturer. Le front le sait déjà par l'estimation ;
+	// ce refus couvre un appelant qui l'aurait ignorée.
+	if est.Mode == ModePoids && body.PoidsKg == nil {
+		return fiber.NewError(fiber.StatusBadRequest, raisonPoidsManquant)
+	}
 
 	var course CoursePartenaire
 	err = tx.QueryRow(ctx, `
@@ -203,7 +237,8 @@ func (d *Deps) CreerCoursePartenaire(c *fiber.Ctx) error {
 			adresse_depart, repere_depart, point_depart,
 			adresse_arrivee, repere_arrivee, point_arrivee,
 			description_colis, instructions,
-			prix_estime, distance_estimee_m, bareme_id
+			prix_estime, distance_estimee_m, bareme_id,
+			poids_declare_kg, prix_par_kg, tarif_partenaire_id
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, CASE WHEN $8::float8 IS NULL THEN NULL
@@ -211,7 +246,8 @@ func (d *Deps) CreerCoursePartenaire(c *fiber.Ctx) error {
 			$10, $11, CASE WHEN $12::float8 IS NULL THEN NULL
 			              ELSE ST_SetSRID(ST_MakePoint($13, $12), 4326)::geography END,
 			$14, $15,
-			$16, $17, $18
+			$16, $17, $18,
+			$19, $20, $21
 		)
 		RETURNING id, numero, statut, adresse_depart, repere_depart,
 		          adresse_arrivee, repere_arrivee, description_colis, instructions,
@@ -222,6 +258,7 @@ func (d *Deps) CreerCoursePartenaire(c *fiber.Ctx) error {
 		body.AdresseArrivee, nilSiVide(body.RepereArrivee), body.LatitudeArrivee, body.LongitudeArr,
 		nilSiVide(body.DescriptionColis), nilSiVide(body.Instructions),
 		est.Prix, est.distanceM, est.baremeID,
+		body.PoidsKg, est.PrixParKg, est.tarifID,
 	).Scan(&course.ID, &numero, &course.Statut, &course.AdresseDepart, &course.RepereDepart,
 		&course.AdresseArrivee, &course.RepereArrivee, &course.DescriptionColis,
 		&course.Instructions, &course.CreatedAt, &course.UpdatedAt)
@@ -243,8 +280,10 @@ func (d *Deps) CreerCoursePartenaire(c *fiber.Ctx) error {
 	course.LongitudeArrivee = body.LongitudeArr
 	course.PrixEstime = est.Prix
 	course.DistanceEstimeeM = est.distanceM
-	if bareme != nil {
-		course.Devise = &bareme.Devise
+	course.PoidsDeclareKg = body.PoidsKg
+	course.PrixParKg = est.PrixParKg
+	if est.Devise != "" {
+		course.Devise = &est.Devise
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(course)
@@ -261,12 +300,15 @@ const requeteCoursesPartenaire = `
 	       ST_Y(co.point_depart::geometry), ST_X(co.point_depart::geometry),
 	       ST_Y(co.point_arrivee::geometry), ST_X(co.point_arrivee::geometry),
 	       u.nom,
-	       co.prix_estime, bl.devise, co.distance_estimee_m,
+	       co.prix_estime, COALESCE(bl.devise, tp.devise), co.distance_estimee_m,
+	       co.poids_declare_kg::float8, co.poids_constate_kg::float8,
+	       co.prix_par_kg, co.prix_final, co.motif_cloture,
 	       co.created_at, co.updated_at
 	FROM courses co
 	JOIN destinataires cl ON cl.id = co.destinataire_id
 	LEFT JOIN utilisateurs u ON u.id = co.cree_par
 	LEFT JOIN baremes_livraison bl ON bl.id = co.bareme_id
+	LEFT JOIN tarifs_partenaires tp ON tp.id = co.tarif_partenaire_id
 `
 
 func scannerCoursePartenaire(rows pgx.Rows) (CoursePartenaire, error) {
@@ -277,6 +319,7 @@ func scannerCoursePartenaire(rows pgx.Rows) (CoursePartenaire, error) {
 		&c.DescriptionColis, &c.Instructions, &c.DestinataireNom,
 		&c.LatitudeDepart, &c.LongitudeDepart, &c.LatitudeArrivee, &c.LongitudeArrivee,
 		&c.CreeParNom, &c.PrixEstime, &c.Devise, &c.DistanceEstimeeM,
+		&c.PoidsDeclareKg, &c.PoidsConstateKg, &c.PrixParKg, &c.PrixFinal, &c.MotifCloture,
 		&c.CreatedAt, &c.UpdatedAt)
 	c.Numero = FormaterNumero(numero)
 	return c, err

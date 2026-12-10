@@ -47,14 +47,28 @@ const (
 	CourseEnRoute   StatutCourse = "en_route"
 	CourseLivree    StatutCourse = "livree"
 	CourseAnnulee   StatutCourse = "annulee"
+	// CourseEchec : la remise n'a pas eu lieu (destinataire absent, adresse
+	// introuvable, refus…). Terminal comme `annulee`, mais ne veut pas dire la
+	// même chose : on a tenté, on n'a pas renoncé.
+	CourseEchec StatutCourse = "echec_livraison"
 )
 
-// transitionsAutorisees décrit les statuts suivants valides pour une course.
+// EstTerminal dit si la course est close : plus de livreur à mobiliser, plus
+// de position à diffuser, plus de messagerie.
+func (s StatutCourse) EstTerminal() bool {
+	return s == CourseLivree || s == CourseAnnulee || s == CourseEchec
+}
+
+// transitionsAutorisees décrit le graphe complet des statuts — ce qui est
+// possible tout court. Qui peut emprunter quelle arête est décidé plus bas,
+// rôle par rôle : le graphe seul laissait un livreur annuler une course.
 var transitionsAutorisees = map[StatutCourse][]StatutCourse{
 	CourseEnAttente: {CourseAssignee, CourseAnnulee},
-	CourseAssignee:  {CourseRecuperee, CourseAnnulee},
-	CourseRecuperee: {CourseEnRoute, CourseAnnulee},
-	CourseEnRoute:   {CourseLivree},
+	// assignee → en_attente : la compagnie retire le livreur (malade, panne)
+	// avant qu'il ait le colis ; la course retourne dans la file.
+	CourseAssignee:  {CourseRecuperee, CourseAnnulee, CourseEnAttente},
+	CourseRecuperee: {CourseEnRoute, CourseAnnulee, CourseEchec},
+	CourseEnRoute:   {CourseLivree, CourseEchec},
 }
 
 func TransitionValide(de, vers StatutCourse) bool {
@@ -64,6 +78,41 @@ func TransitionValide(de, vers StatutCourse) bool {
 		}
 	}
 	return false
+}
+
+// TransitionPourRole restreint le graphe à ce que chaque rôle peut décider.
+//
+//   - Le livreur fait avancer la course, ou constate un échec sur place. Il
+//     n'annule pas et ne se retire pas lui-même : il signale, la compagnie
+//     tranche.
+//   - La compagnie annule (avant `en_route`), retire le livreur (avant la
+//     récupération du colis) et peut déclarer un échec qu'on lui rapporte par
+//     téléphone. Elle n'invente pas les étapes du livreur : récupérée, en
+//     route et livrée restent à lui, sans quoi le journal attribuerait à
+//     l'opérateur une remise qu'il n'a pas vue.
+//   - Le partenaire n'annule que ce qui n'est pas encore pris en charge
+//     (contrôlé à part, dans `AnnulerCoursePartenaire`).
+//
+// Un rôle absent du switch n'a droit à rien : un rôle ajouté plus tard sera
+// refusé, pas admis par inadvertance.
+func TransitionPourRole(role Role, de, vers StatutCourse) bool {
+	if !TransitionValide(de, vers) {
+		return false
+	}
+	switch role {
+	case RoleLivreur:
+		return vers == CourseRecuperee || vers == CourseEnRoute || vers == CourseLivree || vers == CourseEchec
+	case RoleCompagnie:
+		return vers == CourseAssignee || vers == CourseAnnulee || vers == CourseEnAttente || vers == CourseEchec
+	case RolePartenaire, RoleCollaborateur:
+		return de == CourseEnAttente && vers == CourseAnnulee
+	}
+	return false
+}
+
+// TransitionLivreurValide est gardée pour les appelants existants.
+func TransitionLivreurValide(de, vers StatutCourse) bool {
+	return TransitionPourRole(RoleLivreur, de, vers)
 }
 
 type Compagnie struct {
@@ -144,12 +193,26 @@ type Partenaire struct {
 	TelephoneHash *string                  `json:"-"`
 	Statut        string                   `json:"statut"`
 	Visibilite    VisibiliteCollaborateurs `json:"visibilite_collaborateurs"`
-	CreatedAt     time.Time                `json:"created_at"`
+	// Type : `entreprise` (une boutique, avec ses collaborateurs) ou
+	// `particulier` (inscrit seul depuis le lien public de la compagnie).
+	Type      TypePartenaire `json:"type"`
+	CreatedAt time.Time      `json:"created_at"`
 
 	// Renseignés par les vues de liste, pas par la table.
 	NbCollaborateurs int `json:"nb_collaborateurs"`
 	NbCourses        int `json:"nb_courses"`
+	// PrixParKg : tarif au poids en vigueur, nul si le partenaire suit le
+	// barème de la compagnie. Lu dans `tarifs_partenaires`.
+	PrixParKg *int `json:"prix_par_kg,omitempty"`
 }
+
+// TypePartenaire distingue une entreprise cliente d'un particulier.
+type TypePartenaire string
+
+const (
+	PartenaireEntreprise  TypePartenaire = "entreprise"
+	PartenaireParticulier TypePartenaire = "particulier"
+)
 
 // Collaborateur — vue d'un compte rattaché à un partenaire, telle que
 // l'affiche l'écran de gestion. Ni numéro ni empreinte n'en sortent.
@@ -181,8 +244,11 @@ type Course struct {
 	Statut         StatutCourse `json:"statut"`
 	AdresseDepart  string       `json:"adresse_depart"`
 	AdresseArrivee string       `json:"adresse_arrivee"`
-	CreatedAt      time.Time    `json:"created_at"`
-	UpdatedAt      time.Time    `json:"updated_at"`
+	// MotifCloture n'est renseigné que par la liste de la compagnie, pour une
+	// course annulée par elle ou en échec de livraison.
+	MotifCloture *string   `json:"motif_cloture,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 type SessionMasquage struct {

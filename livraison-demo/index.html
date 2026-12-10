@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiyen — Démonstrations</title>
+<style>
+  :root {
+    --vert: #16332A; --vert-2: #1E4235; --vert-3: #2C5646;
+    --creme: #F5EFE1; --creme-2: #EAE0C6;
+    --or: #E0A526; --or-texte: #8A6114;
+    --tx-vert: #F5EFE1; --tx-vert-muet: #A9BDB0;
+    --tx: #16332A; --tx-muet: #55605A;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--creme); color: var(--tx);
+    font: 16px/1.5 "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .page { max-width: 980px; margin: 0 auto; padding: 32px 16px 56px; }
+  .entete {
+    position: relative; overflow: hidden;
+    background: var(--vert); color: var(--tx-vert);
+    border-radius: 24px; padding: 32px 28px;
+  }
+  .entete::before {
+    content: ""; position: absolute; inset: -40% -10% auto auto; width: 60%; height: 140%;
+    background: radial-gradient(closest-side, rgba(224,165,38,.32), transparent);
+    pointer-events: none;
+  }
+  .sur-titre {
+    font: 700 12px/1 "Space Mono", ui-monospace, monospace;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--or);
+  }
+  h1 { font: 800 clamp(30px, 6vw, 44px)/1.05 "Baloo 2", system-ui, sans-serif; margin: 12px 0 10px; }
+  .entete p { color: var(--tx-vert-muet); margin: 0; max-width: 60ch; }
+  .grille { display: grid; gap: 16px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .carte {
+    background: #FBF7EC; border: 1px solid var(--creme-2); border-radius: 20px;
+    padding: 22px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .carte h2 { font: 700 22px/1.15 "Baloo 2", system-ui, sans-serif; margin: 0; }
+  .role { font: 700 11px/1 "Space Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--or-texte); }
+  .carte p { margin: 0; color: var(--tx-muet); }
+  ul { margin: 0; padding-left: 18px; color: var(--tx-muet); }
+  li + li { margin-top: 4px; }
+  .acces { font: 13px/1.5 "Space Mono", ui-monospace, monospace; background: var(--creme); border-radius: 10px; padding: 8px 10px; color: var(--tx); }
+  .bouton {
+    margin-top: auto; display: inline-flex; justify-content: center; align-items: center;
+    min-height: 48px; padding: 0 20px; border-radius: 14px; text-decoration: none;
+    font: 700 16px/1 "Baloo 2", system-ui, sans-serif;
+    background: var(--or) linear-gradient(115deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%);
+    color: var(--vert);
+  }
+  .bouton:focus-visible { outline: 3px solid var(--vert); outline-offset: 3px; }
+  .note { margin-top: 28px; color: var(--tx-muet); font-size: 14px; }
+  @media (max-width: 480px) { .entete { padding: 26px 20px; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="entete">
+    <div class="sur-titre">Démonstrations · données fictives</div>
+    <h1>Fiyen Delivery, rôle par rôle</h1>
+    <p>Chaque fichier est la vraie application, avec un serveur simulé embarqué. Il s’ouvre d’un double-clic, sans compte ni installation. Seul le fond de carte demande internet.</p>
+  </header>
+
+  <div class="grille">
+    <section class="carte">
+      <span class="role">Compagnie de livraison</span>
+      <h2>Dashboard</h2>
+      <p>Le back-office de la compagnie.</p>
+      <ul>
+        <li>Flotte en temps réel sur la carte</li>
+        <li>Créer et assigner une course, la voir avancer</li>
+        <li>Commandes entrantes des partenaires, barème, statistiques, reçus</li>
+        <li><strong>Nouveau</strong> · Partenaires › « Facturation » : prix du kilo par partenaire (Sahel Distribution), historique</li>
+        <li><strong>Nouveau</strong> · Courses › « Voir » : facture au poids, pesée qui recalcule le prix</li>
+      </ul>
+      <div class="acces">+22670001000 · motdepasse123</div>
+      <a class="bouton" href="Fiyen-dashboard-demo.html">Ouvrir le dashboard</a>
+    </section>
+
+    <section class="carte">
+      <span class="role">Livreur</span>
+      <h2>App livreur</h2>
+      <p>Salif Traoré, une course assignée. À ouvrir en format téléphone.</p>
+      <ul>
+        <li>Prendre son service, GPS envoyé en continu</li>
+        <li>Récupérer, partir, remettre avec signature ou photo</li>
+        <li>Messagerie masquée avec la destinataire, qui répond</li>
+      </ul>
+      <div class="acces">+22670001001 · motdepasse123</div>
+      <a class="bouton" href="Fiyen-livreur-demo.html">Ouvrir l’app livreur</a>
+    </section>
+
+    <section class="carte">
+      <span class="role">Entreprise cliente</span>
+      <h2>Espace partenaire</h2>
+      <p>La Pharmacie du Progrès commande ses livraisons. Trois rôles au choix sur l’écran de connexion.</p>
+      <ul>
+        <li>Commander en 4 étapes, carnet de destinataires, prix du barème</li>
+        <li>Suivi en direct, notifications à chaque étape</li>
+        <li>Reçu avec preuve de remise, trajet, partage WhatsApp</li>
+        <li>Équipe : inviter, suspendre ; réglage des notifications</li>
+      </ul>
+      <div class="acces">Principal +22670001004 · Collaboratrice +22670001005<br>Invité : +22670001011, code 482915</div>
+      <a class="bouton" href="Fiyen-partenaire-demo.html">Ouvrir l’espace partenaire</a>
+    </section>
+
+    <section class="carte">
+      <span class="role">Particulier · nouveau</span>
+      <h2>Demander un livreur</h2>
+      <p>Un particulier ouvre le lien de la compagnie (WhatsApp, affiche) et demande un livreur, sans compte au départ.</p>
+      <ul>
+        <li>Accueil au nom de la compagnie, bouton « Demander un livreur »</li>
+        <li>Compte en 3 champs, puis directement la commande</li>
+        <li>Suivi en direct, reçu, sans jamais voir le numéro du livreur</li>
+      </ul>
+      <div class="acces">Aucun identifiant : créez votre compte dans la démo (mot de passe de 8 caractères au moins)</div>
+      <a class="bouton" href="Fiyen-particulier-demo.html">Ouvrir la démo particulier</a>
+    </section>
+
+    <section class="carte">
+      <span class="role">Facturation au kilo · nouveau</span>
+      <h2>Partenaire facturé au poids</h2>
+      <p>Sahel Distribution, grossiste, est facturé 250 F CFA le kilo. Le poids fait le prix, et le livreur pèse au retrait.</p>
+      <ul>
+        <li>Poids obligatoire à la commande, prix annoncé : poids × prix du kilo</li>
+        <li>Pesée au retrait : si le colis est plus lourd, le prix est recalculé</li>
+        <li>Facture à l’enseigne, poids déclaré et pesé côte à côte</li>
+      </ul>
+      <div class="acces">Principal +22670001004 · motdepasse123</div>
+      <a class="bouton" href="Fiyen-facturation-kg-demo.html">Ouvrir la démo au kilo</a>
+    </section>
+
+    <section class="carte">
+      <span class="role">Destinataire</span>
+      <h2>Suivi du colis</h2>
+      <p>Awa Ouédraogo attend un colis. La course avance seule, du début à la livraison.</p>
+      <ul>
+        <li>Étapes et position du livreur en direct</li>
+        <li>Écrire au livreur sans échanger de numéro</li>
+        <li>Historique des livraisons</li>
+      </ul>
+      <div class="acces">+22670001003 · motdepasse123</div>
+      <a class="bouton" href="Fiyen-destinataire-demo.html">Ouvrir le suivi</a>
+    </section>
+  </div>
+
+  <p class="note">Les identifiants sont déjà remplis. Recharger une page remet ses données à zéro.</p>
+</main>
+</body>
+</html>

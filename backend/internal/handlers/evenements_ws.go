@@ -48,15 +48,9 @@ func (d *Deps) EvenementsPartenaireWS(conn *websocket.Conn) {
 	defer annuler()
 
 	// Le partenaire n'envoie rien : cette lecture ne sert qu'à détecter la
-	// fermeture de l'onglet pour libérer l'abonnement Redis.
-	go func() {
-		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
-				annuler()
-				return
-			}
-		}
-	}()
+	// fermeture de l'onglet pour libérer l'abonnement Redis. Elle est attendue
+	// avant le retour (voir ws_fermeture.go).
+	defer surveillerFermeture(conn, annuler)()
 
 	_ = evenements.Souscrire(subCtx, d.Redis, *claims.PartenaireID, func(payload []byte) {
 		if restreint {
@@ -112,6 +106,8 @@ func evenementDeStatut(statut models.StatutCourse) notifications.Evenement {
 		return notifications.EvtCourseLivree
 	case models.CourseAnnulee:
 		return notifications.EvtCourseAnnulee
+	case models.CourseEchec:
+		return notifications.EvtCourseEchec
 	default:
 		// Un statut sans évènement correspondant ne peut pas être coupé par
 		// une préférence : il passera toujours. C'est le bon défaut — mieux

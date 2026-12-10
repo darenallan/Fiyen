@@ -51,7 +51,10 @@ func (d *Deps) RegisterCompagnie(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "nom_compagnie, telephone et mot_de_passe (8+ caractères) requis")
 	}
 
-	telephoneHash := util.HashTelephone(body.Telephone)
+	_, telephoneHash, errTel := hacherTelephone(body.Telephone)
+	if errTel != nil {
+		return errTel
+	}
 	mdpHash, err := util.HashMotDePasse(body.MotDePasse)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
@@ -65,9 +68,18 @@ func (d *Deps) RegisterCompagnie(c *fiber.Ctx) error {
 	defer tx.Rollback(ctx)
 
 	var compagnieID uuid.UUID
-	err = tx.QueryRow(ctx,
-		`INSERT INTO compagnies (nom) VALUES ($1) RETURNING id`,
-		body.NomCompagnie,
+	// Le code du lien public est tiré du nom (« fiyen-demo ») ; un homonyme
+	// reçoit un suffixe aléatoire plutôt qu'un refus d'inscription. Le lien
+	// reste fermé (`accepte_particuliers` faux) tant que la compagnie ne l'a
+	// pas ouvert depuis son dashboard.
+	code := CodePublicDepuisNom(body.NomCompagnie)
+	err = tx.QueryRow(ctx, `
+		INSERT INTO compagnies (nom, code_public)
+		VALUES ($1, CASE WHEN EXISTS (SELECT 1 FROM compagnies WHERE code_public = $2)
+		                 THEN $2 || '-' || left(md5(gen_random_uuid()::text), 4)
+		                 ELSE $2 END)
+		RETURNING id`,
+		body.NomCompagnie, code,
 	).Scan(&compagnieID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "création compagnie échouée")
@@ -118,7 +130,16 @@ func (d *Deps) Login(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "telephone et mot_de_passe requis")
 	}
 
-	telephoneHash := util.HashTelephone(body.Telephone)
+	// Un numéro mal formé ne peut correspondre à aucun compte : même réponse
+	// qu'un mot de passe faux.
+	normalise, telephoneHash, errTel := hacherTelephone(body.Telephone)
+	if errTel != nil {
+		return fiber.NewError(fiber.StatusUnauthorized, "identifiants invalides")
+	}
+	// Compte créé avant le hash avec secret : converti au passage.
+	if err := d.migrerHashHerite(c.Context(), body.Telephone, normalise, telephoneHash); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
+	}
 
 	var (
 		utilisateurID  uuid.UUID
@@ -185,7 +206,14 @@ func (d *Deps) RegisterDestinataire(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "nom, telephone et mot_de_passe (8+ caractères) requis")
 	}
 
-	telephoneHash := util.HashTelephone(body.Telephone)
+	normalise, telephoneHash, errTel := hacherTelephone(body.Telephone)
+	if errTel != nil {
+		return errTel
+	}
+	telephoneChiffre, errChiffre := util.ChiffrerTelephone(normalise)
+	if errChiffre != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
+	}
 	mdpHash, err := util.HashMotDePasse(body.MotDePasse)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
@@ -200,8 +228,8 @@ func (d *Deps) RegisterDestinataire(c *fiber.Ctx) error {
 
 	var destinataireID uuid.UUID
 	if err := tx.QueryRow(ctx,
-		`INSERT INTO destinataires (nom, telephone_hash) VALUES ($1, $2) RETURNING id`,
-		body.Nom, telephoneHash,
+		`INSERT INTO destinataires (nom, telephone_hash, telephone_chiffre) VALUES ($1, $2, $3) RETURNING id`,
+		body.Nom, telephoneHash, telephoneChiffre,
 	).Scan(&destinataireID); err != nil {
 		// 23505 : ce numéro a déjà reçu une livraison commandée par un
 		// partenaire. Rattacher le compte à cet historique sans vérifier que

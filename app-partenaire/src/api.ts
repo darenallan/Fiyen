@@ -3,8 +3,14 @@ import type { Trajet } from './CarteTrajet';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8090';
 const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL ?? 'ws://localhost:8090';
 
-const CLE_TOKEN = 'fiyen_partenaire_token';
-const CLE_REFRESH = 'fiyen_partenaire_refresh';
+// Les démos s'ouvrent en file://, où tous les fichiers partagent le même
+// stockage : chaque profil de démo a ses propres clés, sans quoi l'une
+// reprendrait la session d'une autre.
+const PROFIL_DEMO_STOCKAGE =
+  import.meta.env.VITE_DEMO === '1' ? import.meta.env.VITE_DEMO_PROFIL : undefined;
+const DEMO_PARTICULIER = PROFIL_DEMO_STOCKAGE === 'particulier';
+const CLE_TOKEN = PROFIL_DEMO_STOCKAGE ? `fiyen_demo_${PROFIL_DEMO_STOCKAGE}_token` : 'fiyen_partenaire_token';
+const CLE_REFRESH = PROFIL_DEMO_STOCKAGE ? `fiyen_demo_${PROFIL_DEMO_STOCKAGE}_refresh` : 'fiyen_partenaire_refresh';
 
 /**
  * Marge avant expiration à partir de laquelle on renouvelle sans attendre.
@@ -20,7 +26,8 @@ export type StatutCourse =
   | 'recuperee'
   | 'en_route'
   | 'livree'
-  | 'annulee';
+  | 'annulee'
+  | 'echec_livraison';
 
 export type RolePartenaire = 'partenaire' | 'collaborateur';
 
@@ -29,6 +36,8 @@ export interface Commande {
   /** Numéro court dictable au téléphone, « FY-1042 ». */
   numero: string;
   statut: StatutCourse;
+  /** Pourquoi la compagnie a annulé, ou pourquoi la remise a échoué. */
+  motif_cloture?: string;
   adresse_depart: string;
   repere_depart?: string;
   adresse_arrivee: string;
@@ -55,8 +64,17 @@ export interface Estimation {
   prix?: number;
   devise?: string;
   distance_km?: number;
-  mode?: 'forfait' | 'paliers' | 'distance';
+  mode?: 'forfait' | 'paliers' | 'distance' | 'poids';
   raison?: string;
+  /** Facturation au kilo : de quoi afficher « 10 kg × 200 F ». */
+  prix_par_kg?: number;
+  poids_kg?: number;
+}
+
+/** « 12,5 » → 12.5 ; vide ou illisible → null. Saisie à la française. */
+export function lirePoids(brut: string): number | null {
+  const v = Number(brut.replace(',', '.').trim());
+  return brut.trim() !== '' && Number.isFinite(v) && v > 0 ? v : null;
 }
 
 export const formaterPrix = (prix: number, devise = 'XOF') =>
@@ -83,6 +101,16 @@ export interface Partenaire {
   visibilite_collaborateurs: 'entreprise' | 'personnelle';
   nb_collaborateurs: number;
   nb_courses: number;
+  /** `particulier` : inscrit seul depuis le lien public de la compagnie. */
+  type?: 'entreprise' | 'particulier';
+  /** Présent si le compte est facturé au kilo plutôt qu'au barème. */
+  prix_par_kg?: number;
+}
+
+/** Ce que le lien public révèle d'une compagnie : son nom, rien d'autre. */
+export interface CompagniePublique {
+  nom: string;
+  code: string;
 }
 
 export interface Collaborateur {
@@ -160,11 +188,31 @@ export interface Preuve {
  * par course) et aucun nom de livreur (le serveur ne l'envoie pas à cette
  * audience — la garantie de masquage vaut aussi sur papier).
  */
+/** Détail chiffré du reçu : absent tant qu'aucun prix n'a été figé. */
+export interface Facturation {
+  mode: 'poids' | 'bareme';
+  poids_declare_kg?: number;
+  poids_constate_kg?: number;
+  prix_par_kg?: number;
+  distance_km?: number;
+  /** Annoncé à la commande. */
+  prix_estime?: number;
+  /** Recalculé après pesée au retrait. */
+  prix_final?: number;
+  /** Ce qui est dû : le final s'il existe, l'annoncé sinon. */
+  montant: number;
+  devise: string;
+}
+
 export interface Recu {
   numero: string;
   statut: StatutCourse;
+  motif_cloture?: string;
   compagnie_nom: string;
   partenaire_nom?: string;
+  partenaire_type?: 'entreprise' | 'particulier';
+  partenaire_repere?: string;
+  facturation?: Facturation;
   destinataire_nom: string;
   adresse_depart: string;
   repere_depart?: string;
@@ -189,6 +237,29 @@ export interface Position {
   horodatage: string;
 }
 
+/** Une tentative de paiement mobile money (voir backend/internal/paiements). */
+export interface Paiement {
+  reference: string;
+  statut: 'en_attente' | 'reussi' | 'echoue' | 'expire' | 'anomalie';
+  montant: number;
+  devise: string;
+  url_paiement?: string;
+  operateur?: string;
+  reference_operateur?: string;
+  motif?: string;
+  cree_le: string;
+  issue_le?: string;
+}
+
+/** Le serveur dit si l'on peut payer, et pourquoi pas : le front ne recalcule pas la règle. */
+export interface EtatPaiement {
+  possible: boolean;
+  raison?: string;
+  montant?: number;
+  devise: string;
+  dernier?: Paiement;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -198,8 +269,10 @@ export class ApiError extends Error {
   }
 }
 
-let token: string | null = localStorage.getItem(CLE_TOKEN);
-let refreshToken: string | null = localStorage.getItem(CLE_REFRESH);
+// En démo particulier, on repart toujours de l'accueil : le faux serveur
+// n'a rien gardé du compte créé lors d'une ouverture précédente.
+let token: string | null = DEMO_PARTICULIER ? null : localStorage.getItem(CLE_TOKEN);
+let refreshToken: string | null = DEMO_PARTICULIER ? null : localStorage.getItem(CLE_REFRESH);
 let onUnauthorized: (() => void) | null = null;
 
 export function setOnUnauthorized(cb: () => void) {
@@ -352,6 +425,8 @@ export interface BrouillonCommande {
   longitude_arrivee: number | null;
   description_colis: string;
   instructions: string;
+  /** Saisi en texte (virgule décimale) ; converti à l'envoi. */
+  poids_kg: string;
 }
 
 export const api = {
@@ -370,6 +445,15 @@ export const api = {
       }
     ),
 
+  compagniePublique: (code: string) =>
+    requete<CompagniePublique>(`/api/public/compagnies/${encodeURIComponent(code)}`),
+
+  registerParticulier: (code: string, nom: string, telephone: string, motDePasse: string) =>
+    requete<{ token: string; refresh_token: string }>('/api/auth/register-particulier', {
+      method: 'POST',
+      body: JSON.stringify({ code_compagnie: code, nom, telephone, mot_de_passe: motDePasse }),
+    }),
+
   monPartenaire: () => requete<Partenaire>('/api/mon-partenaire'),
 
   commandes: () => requete<Commande[]>('/api/commandes/'),
@@ -387,13 +471,14 @@ export const api = {
     poser('lon_depart', b.longitude_depart);
     poser('lat_arrivee', b.latitude_arrivee);
     poser('lon_arrivee', b.longitude_arrivee);
+    poser('poids_kg', lirePoids(b.poids_kg));
     return requete<Estimation>(`/api/commandes/estimation?${q.toString()}`);
   },
 
   creerCommande: (brouillon: BrouillonCommande) =>
     requete<Commande>('/api/commandes/', {
       method: 'POST',
-      body: JSON.stringify(brouillon),
+      body: JSON.stringify({ ...brouillon, poids_kg: lirePoids(brouillon.poids_kg) }),
     }),
 
   recu: (id: string) => requete<Recu>(`/api/commandes/${id}/recu`),
@@ -406,9 +491,15 @@ export const api = {
   trajet: (id: string) => requete<Trajet>(`/api/commandes/${id}/trajet`),
 
   lienPartageRecu: (id: string) =>
-    requete<{ url: string; expire_le: string }>(`/api/commandes/${id}/lien-partage`, {
+    requete<{ url: string; url_suivi: string; expire_le: string }>(`/api/commandes/${id}/lien-partage`, {
       method: 'POST',
     }),
+
+  etatPaiement: (id: string) => requete<EtatPaiement>(`/api/commandes/${id}/paiement`),
+
+  /** Ouvre (ou rend, si elle est encore ouverte) la page de paiement de l'agrégateur. */
+  initierPaiement: (id: string) =>
+    requete<Paiement>(`/api/commandes/${id}/paiement`, { method: 'POST' }),
 
   annulerCommande: (id: string) =>
     requete<void>(`/api/commandes/${id}/annuler`, { method: 'POST' }),

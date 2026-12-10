@@ -28,7 +28,16 @@ func (d *Deps) CreerLivreur(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "nom, telephone et mot_de_passe (8+ caractères) requis")
 	}
 
-	telephoneHash := util.HashTelephone(body.Telephone)
+	normalise, telephoneHash, errTel := hacherTelephone(body.Telephone)
+	if errTel != nil {
+		return errTel
+	}
+	// Chiffré pour l'appel masqué : la plateforme doit pouvoir joindre les
+	// deux bouts. Jamais renvoyé par l'API.
+	telephoneChiffre, errChiffre := util.ChiffrerTelephone(normalise)
+	if errChiffre != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
+	}
 	mdpHash, err := util.HashMotDePasse(body.MotDePasse)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "erreur interne")
@@ -43,8 +52,8 @@ func (d *Deps) CreerLivreur(c *fiber.Ctx) error {
 
 	var livreurID uuid.UUID
 	if err := tx.QueryRow(ctx,
-		`INSERT INTO livreurs (compagnie_id, nom, telephone_hash) VALUES ($1, $2, $3) RETURNING id`,
-		claims.CompagnieID, body.Nom, telephoneHash,
+		`INSERT INTO livreurs (compagnie_id, nom, telephone_hash, telephone_chiffre) VALUES ($1, $2, $3, $4) RETURNING id`,
+		claims.CompagnieID, body.Nom, telephoneHash, telephoneChiffre,
 	).Scan(&livreurID); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, "création livreur échouée")
 	}

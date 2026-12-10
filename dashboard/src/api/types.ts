@@ -6,7 +6,8 @@ export type StatutCourse =
   | 'recuperee'
   | 'en_route'
   | 'livree'
-  | 'annulee';
+  | 'annulee'
+  | 'echec_livraison';
 
 export interface Livreur {
   id: string;
@@ -28,6 +29,8 @@ export interface Course {
   statut: StatutCourse;
   adresse_depart: string;
   adresse_arrivee: string;
+  /** Motif d'une annulation par la compagnie ou d'un échec de livraison. */
+  motif_cloture?: string;
   created_at: string;
   updated_at: string;
 }
@@ -115,11 +118,54 @@ export interface Preuve {
  * Aucun montant n'y figure : `config_tarifaire` porte un abonnement et une
  * commission, pas un tarif par course.
  */
+/** Détail chiffré du reçu : absent tant qu'aucun prix n'a été figé. */
+export interface Facturation {
+  /** `poids` : tarif au kilo du partenaire ; `bareme` : barème de la compagnie. */
+  mode: 'poids' | 'bareme';
+  poids_declare_kg?: number;
+  poids_constate_kg?: number;
+  prix_par_kg?: number;
+  distance_km?: number;
+  /** Annoncé à la commande. */
+  prix_estime?: number;
+  /** Recalculé après pesée. */
+  prix_final?: number;
+  /** Ce qui est dû : le final s'il existe, l'annoncé sinon. */
+  montant: number;
+  devise: string;
+}
+
+/** Dernière tentative de paiement mobile money d'une course (lecture seule côté compagnie). */
+export interface PaiementCourse {
+  reference: string;
+  statut: 'en_attente' | 'reussi' | 'echoue' | 'expire' | 'anomalie';
+  montant: number;
+  devise: string;
+  operateur?: string;
+  reference_operateur?: string;
+  motif?: string;
+  cree_le: string;
+  issue_le?: string;
+}
+
+export interface EtatPaiement {
+  possible: boolean;
+  raison?: string;
+  montant?: number;
+  devise: string;
+  dernier?: PaiementCourse;
+}
+
 export interface Recu {
   numero: string;
   statut: StatutCourse;
+  /** Motif d'annulation par la compagnie ou d'échec de livraison. */
+  motif_cloture?: string;
   compagnie_nom: string;
   partenaire_nom?: string;
+  partenaire_type?: 'entreprise' | 'particulier';
+  partenaire_repere?: string;
+  facturation?: Facturation;
   destinataire_nom: string;
   adresse_depart: string;
   repere_depart?: string;

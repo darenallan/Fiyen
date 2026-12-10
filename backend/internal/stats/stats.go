@@ -39,9 +39,11 @@ type Indicateurs struct {
 	Creees           int      `json:"creees"`
 	Livrees          int      `json:"livrees"`
 	Annulees         int      `json:"annulees"`
+	Echecs           int      `json:"echecs"`
 	EnCours          int      `json:"en_cours"`
 	TauxReussite     *float64 `json:"taux_reussite"`
 	TauxAnnulation   *float64 `json:"taux_annulation"`
+	TauxEchec        *float64 `json:"taux_echec"`
 	DelaiAssignation Delai    `json:"delai_assignation"`
 	DelaiPriseCharge Delai    `json:"delai_prise_en_charge"`
 	DelaiLivraison   Delai    `json:"delai_livraison"`
@@ -54,6 +56,7 @@ type Indicateurs struct {
 type LigneLivreur struct {
 	Nom            string `json:"nom"`
 	Livrees        int    `json:"livrees"`
+	Echecs         int    `json:"echecs"`
 	EnCours        int    `json:"en_cours"`
 	DelaiLivraison Delai  `json:"delai_livraison"`
 }
@@ -64,6 +67,7 @@ type LignePartenaire struct {
 	Commandes    int    `json:"commandes"`
 	Livrees      int    `json:"livrees"`
 	Annulees     int    `json:"annulees"`
+	Echecs       int    `json:"echecs"`
 	MontantLivre int    `json:"montant_livre"`
 }
 
@@ -71,8 +75,9 @@ type LignePartenaire struct {
 // calcul pour qu'une définition ne puisse pas changer sans que le code change.
 var Definitions = map[string]string{
 	"creees":                "Courses dont la création tombe dans la période, quel que soit leur état aujourd'hui.",
-	"taux_reussite":         "Livrées ÷ (livrées + annulées). Les courses encore en cours ne comptent pas : on ne sait pas encore comment elles finiront.",
-	"taux_annulation":       "Annulées ÷ (livrées + annulées).",
+	"taux_reussite":         "Livrées ÷ (livrées + annulées + échecs). Les courses encore en cours ne comptent pas : on ne sait pas encore comment elles finiront.",
+	"taux_annulation":       "Annulées ÷ (livrées + annulées + échecs).",
+	"taux_echec":            "Échecs de livraison ÷ (livrées + annulées + échecs). Un échec n'est pas une annulation : le livreur s'est déplacé, la remise n'a pas eu lieu.",
 	"delai_assignation":     "De la création de la course à l'assignation d'un livreur. Mesure la réactivité de la compagnie.",
 	"delai_prise_en_charge": "De la création au « colis récupéré ». C'est ce qu'attend le partenaire avant que son colis parte.",
 	"delai_livraison":       "Du « colis récupéré » au « livré ». Mesure le trajet, pas l'attente.",
@@ -144,6 +149,8 @@ func Calculer(courses []Course) Indicateurs {
 			}
 		case "annulee":
 			ind.Annulees++
+		case "echec_livraison":
+			ind.Echecs++
 		default:
 			ind.EnCours++
 		}
@@ -162,9 +169,10 @@ func Calculer(courses []Course) Indicateurs {
 			}
 		}
 	}
-	terminees := ind.Livrees + ind.Annulees
+	terminees := ind.Livrees + ind.Annulees + ind.Echecs
 	ind.TauxReussite = ratio(ind.Livrees, terminees)
 	ind.TauxAnnulation = ratio(ind.Annulees, terminees)
+	ind.TauxEchec = ratio(ind.Echecs, terminees)
 	ind.DelaiAssignation = resumer(assign)
 	ind.DelaiPriseCharge = resumer(prise)
 	ind.DelaiLivraison = resumer(livr)
@@ -195,6 +203,8 @@ func ParLivreur(courses []Course) []LigneLivreur {
 			if s, ok := ecartPtr(c.RecupereeLe, c.LivreeLe); ok {
 				a.durees = append(a.durees, s)
 			}
+		case "echec_livraison":
+			a.l.Echecs++
 		case "assignee", "recuperee", "en_route":
 			a.l.EnCours++
 		}
@@ -239,6 +249,8 @@ func ParPartenaire(courses []Course) []LignePartenaire {
 			}
 		case "annulee":
 			l.Annulees++
+		case "echec_livraison":
+			l.Echecs++
 		}
 	}
 	lignes := make([]LignePartenaire, 0, len(parID))

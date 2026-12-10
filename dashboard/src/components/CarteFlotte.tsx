@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { ajouterFondDeCarte } from '../fondDeCarte';
 import type { Livreur } from '../api/types';
 
 /** Ouagadougou — vue par défaut tant qu'aucun livreur n'a envoyé de position. */
@@ -77,17 +78,7 @@ export function CarteFlotte({ livreurs }: { livreurs: Livreur[] }) {
 
     // Tuiles claires et désaturées : elles laissent les marqueurs de statut
     // ressortir, là où les routes colorées d'OSM entreraient en concurrence.
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16,
-      maxZoom: 19,
-      attribution: 'Fond de carte &copy; Esri, HERE, Garmin, &copy; contributeurs OpenStreetMap',
-    }).addTo(carte);
-    // Noms de quartiers et de voies, en couche séparée sur le fond gris.
-    // (CARTO light_all ne sert plus qu'un filigrane « API KEY REQUIRED ».)
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16,
-      maxZoom: 19,
-    }).addTo(carte);
+    ajouterFondDeCarte(carte);
 
     carteRef.current = carte;
 

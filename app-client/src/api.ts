@@ -18,7 +18,8 @@ export type StatutCourse =
   | 'recuperee'
   | 'en_route'
   | 'livree'
-  | 'annulee';
+  | 'annulee'
+  | 'echec_livraison';
 
 export interface Course {
   id: string;
@@ -236,4 +237,45 @@ export function decodeRole(jwt: string): string | null {
   } catch {
     return null;
   }
+}
+
+// --- Suivi public par lien (sans compte) ---
+
+export interface EtapeSuivi {
+  type: 'creee' | 'assignee' | 'recuperee' | 'en_route' | 'livree' | 'annulee' | 'echec_livraison';
+  horodatage: string;
+}
+
+/** Ce que renvoie `/api/public/suivi/:jeton` : volontairement plus étroit que
+ *  le reçu — ni nom, ni adresse de retrait, ni livreur. */
+export interface SuiviPublic {
+  numero: string;
+  statut: StatutCourse;
+  compagnie_nom: string;
+  adresse_arrivee: string;
+  repere_arrivee?: string;
+  point_arrivee?: { latitude: number; longitude: number };
+  en_direct: boolean;
+  position?: { latitude: number; longitude: number; horodatage: string };
+  etapes: EtapeSuivi[];
+}
+
+/** Lecture publique, sans en-tête d'authentification : la personne qui ouvre
+ *  le lien n'a pas de compte, et si elle en a un, il n'a rien à faire ici. */
+export async function lireSuiviPublic(jeton: string): Promise<SuiviPublic> {
+  const res = await fetch(`${API_BASE_URL}/api/public/suivi/${encodeURIComponent(jeton)}`);
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      message = (await res.json()).erreur ?? message;
+    } catch {
+      // corps non-JSON
+    }
+    throw new ApiError(message, res.status);
+  }
+  return (await res.json()) as SuiviPublic;
+}
+
+export function urlWebSocketSuiviPublic(jeton: string): string {
+  return `${WS_BASE_URL}/ws/public/suivi/${encodeURIComponent(jeton)}`;
 }

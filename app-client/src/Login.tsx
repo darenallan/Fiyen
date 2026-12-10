@@ -2,12 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { api, ApiError, setToken, decodeRole } from './api';
 import { Marque } from './Marque';
 import { IconeAlerte } from './composants/Icones';
+import { IDENTIFIANTS_DEMO, MODE_DEMO } from './demo/identifiants';
 
 export function Login({ onConnecte }: { onConnecte: () => void }) {
   const [inscription, setInscription] = useState(false);
   const [nom, setNom] = useState('');
-  const [telephone, setTelephone] = useState('');
-  const [motDePasse, setMotDePasse] = useState('');
+  const [telephone, setTelephone] = useState(MODE_DEMO ? IDENTIFIANTS_DEMO.telephone : '');
+  const [motDePasse, setMotDePasse] = useState(MODE_DEMO ? IDENTIFIANTS_DEMO.motDePasse : '');
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
 

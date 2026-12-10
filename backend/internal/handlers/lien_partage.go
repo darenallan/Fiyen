@@ -14,6 +14,7 @@ import (
 
 	"fiyen-backend/internal/middleware"
 	"fiyen-backend/internal/models"
+	"fiyen-backend/internal/paiements"
 )
 
 // Lien de reçu partageable par WhatsApp.
@@ -37,8 +38,22 @@ import (
 const dureeLienPartage = 90 * 24 * time.Hour
 
 type lienPartageBody struct {
-	URL      string    `json:"url"`
+	URL string `json:"url"`
+	// URLSuivi porte le **même jeton** que le reçu, vers la page de suivi en
+	// direct d'app-client. Un seul jeton par course : les deux pages ont la
+	// même audience (le destinataire) et la même portée (cette course, en
+	// lecture seule, sans le livreur). La carte ne s'anime que tant que la
+	// course est en cours — après, elle n'a plus rien à montrer.
+	URLSuivi string    `json:"url_suivi"`
 	ExpireLe time.Time `json:"expire_le"`
+}
+
+func (d *Deps) lienPour(jeton string, expireAt time.Time) lienPartageBody {
+	return lienPartageBody{
+		URL:      d.Config.URLPublique + "/r/" + jeton,
+		URLSuivi: d.Config.URLSuivi + "/suivi/" + jeton,
+		ExpireLe: expireAt,
+	}
 }
 
 func genererJetonPartage() (string, error) {
@@ -76,16 +91,13 @@ func (d *Deps) genererOuReutiliserLien(ctx context.Context, courseID uuid.UUID, 
 		`, courseID, nouveauJeton, creePar, expireAt); err != nil {
 			return lienPartageBody{}, fiber.NewError(fiber.StatusInternalServerError, "enregistrement du lien échoué")
 		}
-		return lienPartageBody{
-			URL:      d.Config.URLPublique + "/r/" + nouveauJeton,
-			ExpireLe: expireAt,
-		}, nil
+		return d.lienPour(nouveauJeton, expireAt), nil
 	}
 	if err != nil {
 		return lienPartageBody{}, fiber.NewError(fiber.StatusInternalServerError, "lecture du lien échouée")
 	}
 
-	return lienPartageBody{URL: d.Config.URLPublique + "/r/" + jeton, ExpireLe: expireAt}, nil
+	return d.lienPour(jeton, expireAt), nil
 }
 
 // GenererLienRecuCourse (compagnie).
@@ -221,6 +233,10 @@ var libellesEtapes = map[string]string{
 	EvtJournalEnRoute:   "En route",
 	EvtJournalLivree:    "Livré",
 	EvtJournalAnnulee:   "Annulée",
+	EvtJournalEchec:     "Livraison non aboutie",
+	// Public sans le motif ni le livreur : seulement le fait qu'il a changé.
+	EvtJournalLivreurRetire:          "Livreur remplacé",
+	paiements.EvtJournalPaiementRecu: "Paiement reçu",
 }
 
 type recuPartageVue struct {
@@ -249,6 +265,8 @@ var modeleRecuPartage = template.Must(template.New("recu").Funcs(template.FuncMa
 			return "Reçu de livraison"
 		case models.CourseAnnulee:
 			return "Commande annulée"
+		case models.CourseEchec:
+			return "Livraison non aboutie"
 		default:
 			return "Bon de commande"
 		}

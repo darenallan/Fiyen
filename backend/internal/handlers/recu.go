@@ -18,9 +18,28 @@ import (
 // Une seconde numérotation obligerait à demander « lequel des deux ? » à chaque
 // appel téléphonique, et il n'existe qu'un reçu par course.
 //
-// Aucun montant n'y figure : `config_tarifaire` porte un abonnement et une
-// commission, pas un tarif par course. Il n'y a rien à calculer, et inventer un
-// chiffre sur un document qui sert de justificatif serait pire qu'ailleurs.
+// Le montant n'y figure **que s'il a été calculé** : prix figé à la commande
+// (barème de la compagnie ou tarif au poids du partenaire), corrigé le cas
+// échéant au retrait. Sans prix figé, aucun montant — un chiffre inventé sur
+// un justificatif serait pire qu'aucun.
+
+// Facturation est le détail chiffré du reçu, absent quand aucun prix n'a été
+// figé. Avec lui, le reçu devient une facture.
+type Facturation struct {
+	// Mode : « poids » (tarif au kilo du partenaire) ou « bareme ».
+	Mode            string   `json:"mode"`
+	PoidsDeclareKg  *float64 `json:"poids_declare_kg,omitempty"`
+	PoidsConstateKg *float64 `json:"poids_constate_kg,omitempty"`
+	PrixParKg       *int     `json:"prix_par_kg,omitempty"`
+	DistanceKm      *float64 `json:"distance_km,omitempty"`
+	// PrixEstime est le prix annoncé à la commande ; PrixFinal, celui
+	// recalculé après pesée. Montant est ce qui est dû : le final s'il
+	// existe, l'annoncé sinon.
+	PrixEstime *int   `json:"prix_estime,omitempty"`
+	PrixFinal  *int   `json:"prix_final,omitempty"`
+	Montant    int    `json:"montant"`
+	Devise     string `json:"devise"`
+}
 
 // Recu rassemble ce qu'un document imprimé doit porter.
 type Recu struct {
@@ -29,6 +48,14 @@ type Recu struct {
 
 	CompagnieNom  string  `json:"compagnie_nom"`
 	PartenaireNom *string `json:"partenaire_nom,omitempty"`
+	// L'enseigne facturée : son type et son repère, pour l'en-tête.
+	PartenaireType   *string `json:"partenaire_type,omitempty"`
+	PartenaireRepere *string `json:"partenaire_repere,omitempty"`
+
+	// Facturation est nil sans prix figé. Elle n'est jamais rendue sur la page
+	// publique partagée au destinataire : le tarif est une affaire entre la
+	// compagnie et son client, pas avec celui qui reçoit le colis.
+	Facturation *Facturation `json:"facturation,omitempty"`
 
 	DestinataireNom string  `json:"destinataire_nom"`
 	AdresseDepart   string  `json:"adresse_depart"`
@@ -50,6 +77,11 @@ type Recu struct {
 	// un reçu d'une simple fiche : sans lui, le document dirait « livrée » sans
 	// dire quand.
 	Journal []EvenementJournal `json:"journal"`
+
+	// MotifCloture : pourquoi la course s'est close sans livraison (annulation
+	// par la compagnie, échec). Absent sinon. Jamais rendu sur la page publique
+	// partagée : c'est un texte libre, écrit pour le partenaire.
+	MotifCloture *string `json:"motif_cloture,omitempty"`
 
 	// Preuve est absente tant que le livreur n'a rien déposé — et elle peut le
 	// rester : la remise n'est pas conditionnée à une signature. L'image ne
@@ -74,32 +106,43 @@ func (d *Deps) chargerRecu(c *fiber.Ctx, courseID uuid.UUID, avecLivreur bool) (
 		// Local à l'appel : une variable de paquet serait partagée entre
 		// requêtes simultanées, et un reçu porterait le numéro d'un autre.
 		numero int
+		f      Facturation
+		devise *string
+		distM  *int
 	)
 	err := d.DB.QueryRow(ctx, `
 		SELECT co.numero, co.statut,
-		       comp.nom, p.nom,
+		       comp.nom, p.nom, p.type, p.repere,
 		       d.nom,
 		       co.adresse_depart, co.repere_depart,
 		       co.adresse_arrivee, co.repere_arrivee,
 		       co.description_colis, co.instructions,
 		       u.nom, l.nom,
-		       co.created_at
+		       co.created_at, co.motif_cloture,
+		       co.poids_declare_kg::float8, co.poids_constate_kg::float8,
+		       co.prix_par_kg, co.prix_estime, co.prix_final,
+		       co.distance_estimee_m, COALESCE(tp.devise, bl.devise)
 		FROM courses co
 		JOIN compagnies comp ON comp.id = co.compagnie_id
 		JOIN destinataires d ON d.id = co.destinataire_id
 		LEFT JOIN partenaires p ON p.id = co.partenaire_id
 		LEFT JOIN utilisateurs u ON u.id = co.cree_par
 		LEFT JOIN livreurs l ON l.id = co.livreur_id
+		LEFT JOIN tarifs_partenaires tp ON tp.id = co.tarif_partenaire_id
+		LEFT JOIN baremes_livraison bl ON bl.id = co.bareme_id
 		WHERE co.id = $1
 	`, courseID).Scan(
 		&numero, &r.Statut,
-		&r.CompagnieNom, &r.PartenaireNom,
+		&r.CompagnieNom, &r.PartenaireNom, &r.PartenaireType, &r.PartenaireRepere,
 		&r.DestinataireNom,
 		&r.AdresseDepart, &r.RepereDepart,
 		&r.AdresseArrivee, &r.RepereArrivee,
 		&r.DescriptionColis, &r.Instructions,
 		&r.CreeParNom, &r.LivreurNom,
-		&r.CreeLe,
+		&r.CreeLe, &r.MotifCloture,
+		&f.PoidsDeclareKg, &f.PoidsConstateKg,
+		&f.PrixParKg, &f.PrixEstime, &f.PrixFinal,
+		&distM, &devise,
 	)
 	if err == pgx.ErrNoRows {
 		return nil, fiber.NewError(fiber.StatusNotFound, "course introuvable")
@@ -109,6 +152,7 @@ func (d *Deps) chargerRecu(c *fiber.Ctx, courseID uuid.UUID, avecLivreur bool) (
 	}
 
 	r.Numero = FormaterNumero(numero)
+	r.Facturation = assemblerFacturation(f, distM, devise)
 
 	// Le livreur est retiré ici plutôt qu'omis de la requête : une seule
 	// requête pour les deux audiences, et un seul endroit où la frontière se
@@ -120,6 +164,9 @@ func (d *Deps) chargerRecu(c *fiber.Ctx, courseID uuid.UUID, avecLivreur bool) (
 	journal, err := d.LireJournal(ctx, courseID)
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusInternalServerError, "lecture du journal échouée")
+	}
+	if !avecLivreur {
+		journal = journalSansLivreur(journal)
 	}
 	r.Journal = journal
 
@@ -134,6 +181,31 @@ func (d *Deps) chargerRecu(c *fiber.Ctx, courseID uuid.UUID, avecLivreur bool) (
 	r.EmisLe = time.Now().UTC()
 
 	return &r, nil
+}
+
+// assemblerFacturation rend le bloc chiffré, ou nil sans prix figé.
+func assemblerFacturation(f Facturation, distM *int, devise *string) *Facturation {
+	montant := f.PrixFinal
+	if montant == nil {
+		montant = f.PrixEstime
+	}
+	if montant == nil {
+		return nil
+	}
+	f.Montant = *montant
+	f.Devise = "XOF"
+	if devise != nil {
+		f.Devise = *devise
+	}
+	f.Mode = "bareme"
+	if f.PrixParKg != nil {
+		f.Mode = ModePoids
+	}
+	if distM != nil {
+		km := float64(*distM) / 1000
+		f.DistanceKm = &km
+	}
+	return &f
 }
 
 // lirePreuveDeCourse rend la fiche de preuve, ou nil s'il n'y en a pas — ce qui
@@ -215,4 +287,31 @@ func (d *Deps) RecuCommande(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(recu)
+}
+
+// journalSansLivreur prépare le journal pour qui ne doit pas identifier le
+// livreur (partenaire, page publique). Deux portes s'y ouvraient :
+//
+//   - l'auteur d'une étape que le livreur fait lui-même (« colis récupéré »,
+//     « livré », « échec ») est son propre compte, donc son nom ;
+//   - les détails d'une assignation portent son identifiant, et ceux d'une
+//     réassignation celui du livreur remplacé.
+//
+// Les détails sont donc réduits à une liste blanche — le motif, écrit pour
+// le partenaire — plutôt qu'expurgés d'une liste noire : un détail ajouté
+// plus tard au journal resterait sinon visible par défaut.
+func journalSansLivreur(journal []EvenementJournal) []EvenementJournal {
+	propre := make([]EvenementJournal, len(journal))
+	for i, e := range journal {
+		if e.AuteurRole != nil && *e.AuteurRole == string(models.RoleLivreur) {
+			e.AuteurNom = nil
+		}
+		var details map[string]string
+		if motif, ok := e.Details["motif"]; ok {
+			details = map[string]string{"motif": motif}
+		}
+		e.Details = details
+		propre[i] = e
+	}
+	return propre
 }

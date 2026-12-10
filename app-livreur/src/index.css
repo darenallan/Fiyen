@@ -386,11 +386,18 @@ button {
     filter var(--duree-courte) var(--courbe), box-shadow var(--duree-courte) var(--courbe);
 }
 
-/* Même balayage lumineux que sur les surfaces sombres. */
+/* Même balayage lumineux que sur les surfaces sombres. Il passe SOUS le
+   libellé (isolation + z-index négatif) : posé dessus, il éclaircissait aussi
+   le texte, tombé à ~2,7:1 au milieu du bouton (revue mobile, J10). */
+button {
+  isolation: isolate;
+}
+
 button::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
   background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.35) 48%, transparent 66%);
 }
@@ -1129,6 +1136,9 @@ button.discret {
 
 .course:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
 
+/* Sans cet écart, le bouton d'action collait à l'adresse B (revue mobile). */
+.course .trajet { margin-bottom: var(--e-4); }
+
 /* Fin de service : action destructive, distincte de l'action principale. */
 button.danger {
   /* Rust assombri : la crème sur le rust de la charte (#D9581F) ne donne que
@@ -1136,6 +1146,15 @@ button.danger {
   background: #b5461a;
   color: var(--creme);
   box-shadow: 0 0 18px 2px rgba(217, 88, 31, 0.3);
+}
+
+/* Même spécificité que `button:disabled`, déclaré plus loin : sans cette
+   règle, le bouton « Terminer mon service » restait rust vif alors qu'il est
+   inactif pendant une course (vu en revue mobile, J10). */
+button.danger:disabled {
+  background: var(--creme-2);
+  color: var(--tx-clair-muet);
+  box-shadow: none;
 }
 
 /* Héros éteint hors service : l'absence de couleur porte l'information autant

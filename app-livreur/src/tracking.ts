@@ -12,6 +12,12 @@ const INTERVALLE_ENVOI_MS = 4000;
  * backend ne considère pas le livreur hors ligne (TTL de présence de 30s).
  */
 const SEUIL_DEPLACEMENT_METRES = 15;
+/**
+ * Seuil en attente de course, quand le GPS n'est pas en haute précision : la
+ * position réseau/wifi bouge souvent de plus de 15 m à l'arrêt, et un livreur
+ * immobile réémettrait sans cesse. Même règle que l'app native (profilGps.ts).
+ */
+const SEUIL_DEPLACEMENT_ATTENTE_METRES = 50;
 const INTERVALLE_MAX_IMMOBILE_MS = 20000;
 
 /**
@@ -78,6 +84,12 @@ export class TrackingLivreur {
   private positionCourante: GeolocationPosition | null = null;
   private dernierEnvoi: PositionCapturee | null = null;
   private actif = false;
+  /**
+   * GPS haute précision seulement en course. En attente, la vue flotte n'a
+   * besoin que du quartier, et la puce GPS en continu vide la batterie d'un
+   * téléphone économique pour une précision dont personne ne se sert.
+   */
+  private hautePrecision = false;
   private erreur: string | null = null;
 
   private onEtat: (etat: EtatTracking) => void;
@@ -108,6 +120,25 @@ export class TrackingLivreur {
       return;
     }
 
+    this.surveillerPosition();
+    void this.connecter();
+    this.timerEnvoi = window.setInterval(() => this.capturerEtEnvoyer(), INTERVALLE_ENVOI_MS);
+    this.notifier();
+  }
+
+  /**
+   * Passe en GPS haute précision (course) ou en précision réseau (attente).
+   * La surveillance est relancée : les options de `watchPosition` ne se
+   * modifient pas en cours de route.
+   */
+  ajusterPrecision(haute: boolean) {
+    if (haute === this.hautePrecision) return;
+    this.hautePrecision = haute;
+    if (this.actif) this.surveillerPosition();
+  }
+
+  private surveillerPosition() {
+    if (this.watchId !== null) navigator.geolocation.clearWatch(this.watchId);
     this.watchId = navigator.geolocation.watchPosition(
       (pos) => {
         this.positionCourante = pos;
@@ -123,12 +154,10 @@ export class TrackingLivreur {
             : 'Position GPS indisponible pour le moment.';
         this.notifier();
       },
-      { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 },
+      this.hautePrecision
+        ? { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+        : { enableHighAccuracy: false, maximumAge: 10000, timeout: 30000 },
     );
-
-    void this.connecter();
-    this.timerEnvoi = window.setInterval(() => this.capturerEtEnvoyer(), INTERVALLE_ENVOI_MS);
-    this.notifier();
   }
 
   arreter() {
@@ -207,7 +236,8 @@ export class TrackingLivreur {
 
       const immobile =
         this.dernierEnvoi !== null &&
-        distanceMetres(this.dernierEnvoi, latitude, longitude) < SEUIL_DEPLACEMENT_METRES &&
+        distanceMetres(this.dernierEnvoi, latitude, longitude) <
+          (this.hautePrecision ? SEUIL_DEPLACEMENT_METRES : SEUIL_DEPLACEMENT_ATTENTE_METRES) &&
         maintenant - Date.parse(this.dernierEnvoi.horodatage) < INTERVALLE_MAX_IMMOBILE_MS;
 
       if (!immobile) {

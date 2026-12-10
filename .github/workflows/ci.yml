@@ -1,0 +1,144 @@
+name: CI
+
+# Sur les pull requests et sur main. Sans le déclencheur `pull_request`, une
+# branche cassée se découvrirait après fusion — ce qui est exactement ce que
+# cette CI doit empêcher.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Une nouvelle poussée annule l'exécution précédente de la même branche :
+# valider un état déjà remplacé ne renseigne sur rien et occupe la file.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Go)
+    runs-on: ubuntu-latest
+
+    services:
+      # `postgis/postgis` et non `postgres` : le schéma crée l'extension
+      # PostGIS dès la première migration, et l'image standard ne l'a pas.
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: fiyen
+          POSTGRES_PASSWORD: fiyen_ci_password
+          POSTGRES_DB: fiyen
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fiyen -d fiyen"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgres://fiyen:fiyen_ci_password@localhost:5432/fiyen?sslmode=disable
+      REDIS_ADDR: localhost:6379
+      JWT_SECRET: secret-de-ci-sans-valeur-en-production
+
+      # **Le réglage qui donne son sens à cette CI.** Sans lui, les tests
+      # d'intégration s'ignorent quand la base est absente et la CI passe au
+      # vert sans avoir rien vérifié — c'est arrivé en local, et ça n'aurait pas
+      # été visible ici.
+      FIYEN_TESTS_INTEGRATION: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      # Le formatage avant tout le reste : c'est le contrôle le moins cher, et
+      # un diff mal formaté pollue toutes les relectures suivantes.
+      - name: Formatage
+        working-directory: backend
+        run: |
+          non_formates=$(gofmt -l ./cmd ./internal)
+          if [ -n "$non_formates" ]; then
+            echo "Fichiers non formatés :"
+            echo "$non_formates"
+            echo "Corriger avec : gofmt -w ./cmd ./internal"
+            exit 1
+          fi
+
+      - name: Analyse statique
+        working-directory: backend
+        run: go vet ./...
+
+      - name: Migrations
+        working-directory: backend
+        run: go run ./cmd/migrate
+
+      # `-race` : plusieurs handlers publient en goroutine (notifications,
+      # évènements, purge). Une course y est invisible sans ce détecteur, et se
+      # manifesterait en production par un comportement inexplicable.
+      - name: Tests
+        working-directory: backend
+        run: go test -race -count=1 ./...
+
+  fronts:
+    name: Fronts (TypeScript)
+    runs-on: ubuntu-latest
+
+    strategy:
+      # Un front qui casse ne doit pas masquer l'état des autres : sans cela,
+      # on corrige, on relance, et on découvre le suivant.
+      fail-fast: false
+      matrix:
+        projet:
+          - dashboard
+          - app-livreur
+          - app-client
+          - app-partenaire
+          - app-livreur-mobile
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: ${{ matrix.projet }}/package-lock.json
+
+      - name: Installation
+        working-directory: ${{ matrix.projet }}
+        run: npm ci
+
+      # `-b` est indispensable : le `tsconfig.json` de ces projets Vite déclare
+      # `"files": []` et délègue à des *project references*. Sans `-b`, `tsc`
+      # ne compile **rien** et rend 0 quoi qu'il arrive — une barrière qui
+      # laisse tout passer est pire qu'une barrière absente, car elle rassure.
+      - name: Vérification des types
+        working-directory: ${{ matrix.projet }}
+        run: npx tsc -b --noEmit
+
+      # Seule l'app Expo a des tests unitaires côté front (profils GPS, file
+      # de positions, démo) : `node --test`, sans appareil.
+      - name: Tests
+        if: matrix.projet == 'app-livreur-mobile'
+        working-directory: ${{ matrix.projet }}
+        run: npm test
+
+      # L'app Expo n'a pas de cible `build` web : `tsc` et ses tests unitaires
+      # sont tout ce qu'on peut en vérifier ici, le reste demande un appareil
+      # (voir app-livreur-mobile/ESSAI-TERRAIN.md).
+      - name: Construction
+        if: matrix.projet != 'app-livreur-mobile'
+        working-directory: ${{ matrix.projet }}
+        run: npm run build

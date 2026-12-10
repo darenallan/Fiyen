@@ -36,6 +36,10 @@ const (
 	EvtCourseEnRoute   Evenement = "course_en_route"
 	EvtCourseLivree    Evenement = "course_livree"
 	EvtCourseAnnulee   Evenement = "course_annulee"
+	EvtCourseEchec     Evenement = "course_echec"
+	// EvtCourseRetiree : la course est reprise au livreur (retrait ou
+	// annulation par la compagnie). Lui seul est concerné.
+	EvtCourseRetiree Evenement = "course_retiree"
 )
 
 // Cible désigne qui doit être prévenu. Distincte du rôle applicatif : c'est
@@ -72,6 +76,11 @@ var canaux = map[regle][]Canal{
 	{EvtCourseEnRoute, CiblePartenaire}:  {CanalPush},
 	{EvtCourseLivree, CiblePartenaire}:   {CanalPush},
 	{EvtCourseAnnulee, CiblePartenaire}:  {CanalPush},
+	{EvtCourseEchec, CiblePartenaire}:    {CanalPush},
+
+	// Le livreur dont on reprend la course doit le savoir tout de suite : il
+	// est peut-être déjà en chemin vers le point de retrait.
+	{EvtCourseRetiree, CibleLivreur}: {CanalPush},
 
 	// Le destinataire n'a pas l'application. Deux SMS, pas un de plus :
 	//   — « en route » lui dit de se rendre disponible ;

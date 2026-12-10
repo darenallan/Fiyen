@@ -8,7 +8,111 @@
 
 ---
 
-## 1. En bref
+## 0. Déploiement retenu (J10, 10/12/2026) : Render, par blueprint
+
+Tout chez Render, décrit dans [`render.yaml`](render.yaml) à la racine : un
+seul compte, une seule facture, et la base et Redis sur le réseau privé de
+l'API au lieu de traverser Internet. Les options A à C ci-dessous restent
+valables si le coût devient un sujet.
+
+| Ressource | Nom | Offre | Prix (**à vérifier** sur render.com/pricing) |
+| --- | --- | --- | --- |
+| API Go | `fiyen-api` | `0.5c-512mb` | 7 $/mois |
+| PostgreSQL 17 + PostGIS | `fiyen-db` | `0.1c-256mb` | 6 $/mois + stockage |
+| Redis (Key Value) | `fiyen-redis` | `256mb` | ~10 $/mois |
+| Dashboard | `fiyen-app` | site statique | 0 $ |
+| Espace partenaire | `fiyen-partenaire` | site statique | 0 $ |
+| App livreur web | `fiyen-livreur` | site statique | 0 $ |
+| Suivi destinataire | `fiyen-suivi` | site statique | 0 $ |
+
+Environ **23 $/mois** hors stockage et hors abonnement d'espace de travail
+Render. Tout est à **Francfort**, la région Render la plus proche du Burkina.
+
+**Pourquoi l'offre payante pour l'API** : l'offre gratuite se met en veille
+après 15 min (WebSockets coupées, purges et rapprochement des paiements
+arrêtés), et n'a pas de commande de pré-déploiement, donc pas de migrations
+automatiques.
+
+### Ce que fait le blueprint, et pourquoi
+
+- **Migrations au déploiement** : `preDeployCommand: ./bin/migrate` tourne
+  après le build et **avant** la bascule. Si une migration échoue, Render
+  annule le déploiement et l'ancienne version continue de servir. Le binaire
+  retrouve `migrations/` même si la commande ne tourne pas depuis `backend/`.
+- **Sonde sur `/health/live`, pas `/health`** : Render redémarre une instance
+  dont la sonde échoue 60 s. Sur `/health`, une panne de Postgres ferait
+  redémarrer l'API en boucle sans rien réparer.
+- **Déploiement seulement si la CI est verte** (`autoDeployTrigger:
+  checksPass`), et seulement le service dont le dossier a changé
+  (`buildFilter`).
+- **Base et Redis fermés à l'extérieur** (`ipAllowList: []`). Redis passe par
+  le réseau privé (`REDIS_ADDR` = hôte:port), sans mot de passe à gérer.
+- `JWT_SECRET` est généré par Render. **`CLE_TELEPHONE` ne l'est pas** :
+  Render ne produit que du base64, l'API attend 64 caractères hexadécimaux.
+
+### Pas à pas (à faire par Daren)
+
+1. **Pousser le code** sur `github.com/darenallan/Fiyen` (branche `main`,
+   après fusion de `j1-securite`). Vérifier qu'aucun `.env` ne part.
+2. **Générer la clé des numéros** : `openssl rand -hex 32`. La ranger dans le
+   gestionnaire de mots de passe **avant** de continuer : la perdre rend tous
+   les comptes introuvables.
+3. Render → **New → Blueprint** → choisir le dépôt. Render lit `render.yaml`
+   et demande les valeurs marquées `sync: false` :
+   - `CLE_TELEPHONE` : la clé de l'étape 2 ;
+   - `VITE_TUILES_*` : **vides** pour la démo (fond Esri sans clé), voir
+     « Fond de carte » plus bas.
+4. Attendre les 7 ressources. Dans les journaux de `fiyen-api`, la commande
+   de pré-déploiement doit afficher `migrations à jour`. Si `0001` échoue sur
+   PostGIS, le déploiement est annulé : écrire au support Render.
+5. **Vérifier les adresses** : si Render a ajouté un suffixe à un nom (nom
+   déjà pris), corriger `CORS_ORIGINS`, `URL_*` sur `fiyen-api` et
+   `VITE_API_BASE_URL` / `VITE_WS_BASE_URL` sur les 4 sites, puis relancer.
+6. **Contrôle** : `https://fiyen-api.onrender.com/health` doit répondre
+   `"statut":"ok"`, Postgres et Redis à `true`.
+7. **Premier compte** : il n'y a pas encore de back-office admin Fiyen. Créer
+   la compagnie pilote depuis « Créer un compte » du dashboard, puis ses
+   livreurs et partenaires. **Ne pas** lancer `seed-demo.mjs` sur cette base.
+8. **Test de fumée** : §6, point 10, sur un téléphone en 4G.
+9. **APK** : profil `eas.json` pointant sur `https://fiyen-api.onrender.com`
+   (§9), puis essai terrain (`app-livreur-mobile/ESSAI-TERRAIN.md`).
+
+**Démo et pilote ne partagent pas la base.** Pour une démo avec le jeu de
+données, la version sans serveur (`npm run build:demo`) suffit, ou un second
+blueprint avec d'autres noms.
+
+### Fond de carte
+
+Les 6 cartes passent par `fondDeCarte.ts` (recopié dans dashboard,
+app-client, app-partenaire). Sans réglage : fond gris clair **Esri sans clé**,
+le même qu'aujourd'hui, utilisable pour une démo mais **sans contrat**.
+
+Pour la production, un compte développeur **ArcGIS Location Platform** donne
+2 millions de tuiles par mois gratuites, puis 0,15 $ les 1 000 (**à
+vérifier**). Le style « light-gray » du service *Static Basemap Tiles* sert
+des tuiles de 512 px, noms compris :
+
+| Variable (sur les 3 sites à carte) | Valeur |
+| --- | --- |
+| `VITE_TUILES_URL` | gabarit `…/{z}/{y}/{x}` de la documentation Esri, clé comprise (**à vérifier** en créant la clé : le passage de la clé dans l'URL plutôt qu'en en-tête est à confirmer) |
+| `VITE_TUILES_TAILLE` | `512` |
+| `VITE_TUILES_ATTRIBUTION` | la mention exigée par Esri |
+
+Ces valeurs sont **publiques** une fois le site construit : restreindre la clé
+aux domaines des sites dans la console Esri.
+
+### Sauvegardes et retour arrière sur Render
+
+- Render Postgres payant permet une restauration à un instant donné (durée
+  selon l'offre, **à vérifier**). Pour une sauvegarde indépendante (§7),
+  ajouter temporairement l'IP du PC dans « Access Control » de `fiyen-db`,
+  faire le `pg_dump` avec l'URL **externe**, puis retirer l'IP.
+- Retour arrière : bouton « Rollback » de `fiyen-api`. Une migration ne se
+  défait pas : `pg_dump` avant tout déploiement qui en ajoute une.
+
+---
+
+## 1. En bref (options étudiées le 22/10)
 
 | Quoi | Où (proposition) | Coût de départ | Coût « pilote sérieux » |
 | --- | --- | --- | --- |
@@ -51,8 +155,12 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 - **Démarrer** : `./api`. Elle lit le port dans `PORT`, que Render fournit.
 - **Migrations** : `go run ./cmd/migrate` avec `DATABASE_URL` pointant sur la
   base en ligne. À lancer **avant** chaque mise en ligne qui en ajoute une
-  (14 migrations aujourd'hui, la dernière : `0014_baremes_livraison.sql`).
+  (16 migrations aujourd'hui, la dernière : `0016_telephone_chiffre.sql`).
   La première active PostGIS (`CREATE EXTENSION IF NOT EXISTS postgis`).
+- **Une seule fois, au passage à la version J2** : `go run ./cmd/rehash -simuler` puis
+  `go run ./cmd/rehash`, avec la même `CLE_TELEPHONE` que l'API et **avant** de
+  la redémarrer. Il convertit les anciens hashes de téléphone (≈ 16 s sur
+  12 cœurs). Sur une base neuve, il ne fait rien.
 - **Sondes** : `/health/live` (le processus tourne) pour la sonde de vie,
   `/health` (Postgres et Redis répondent) pour la disponibilité. Ne pas les
   inverser (voir `CLAUDE.md`).
@@ -65,7 +173,7 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 | `DATABASE_URL` | URL fournie par Neon (contient `sslmode=require`) |
 | `REDIS_ADDR` | URL fournie par Upstash, forme `rediss://default:…@….upstash.io:6379` (le `rediss` active le chiffrement ; pris en charge depuis le 22/10) |
 | `REDIS_PASSWORD` | vide si le mot de passe est dans l'URL |
-| `JWT_SECRET` | **nouveau secret long et aléatoire**, jamais celui de développement. Le générer : `openssl rand -hex 32` |
+| `JWT_SECRET` | **nouveau secret long et aléatoire** (32 caractères minimum, l'API refuse de démarrer sinon), jamais celui de développement. Le générer : `openssl rand -hex 32` |
 | `JWT_DUREE_MINUTES` | `30` |
 | `REFRESH_DUREE_JOURS` | `30` |
 | `PURGE_INTERVALLE_HEURES` | `24` |
@@ -74,7 +182,12 @@ web ne marche **pas** quand on l'ouvre sur un téléphone par l'IP du PC.
 | `TRACES_RETENTION_JOURS` | `30` sur l'offre gratuite de Neon (voir le calcul au §5), `90` ensuite |
 | `CORS_ORIGINS` | les 4 adresses HTTPS des interfaces, séparées par des virgules, sans `/` final |
 | `URL_PUBLIQUE` | `https://api.<domaine>` (c'est elle qui fabrique les liens de reçu WhatsApp) |
+| `URL_SUIVI` | `https://suivi.<domaine>` (adresse d'app-client : préfixe le lien de suivi en direct envoyé au destinataire) |
+| `PAIEMENT_AGREGATEUR` | vide tant qu'aucun agrégateur n'est branché (le paiement est alors refusé explicitement) ; une valeur inconnue empêche le démarrage |
+| `URL_ESPACE_PARTENAIRE` | `https://partenaires.<domaine>` (où l'agrégateur renvoie le payeur) |
 | `EXPO_ACCESS_TOKEN` | vide tant que la sécurité push n'est pas activée sur Expo |
+| `CLE_TELEPHONE` | **secret des numéros** (`openssl rand -hex 32`), différent de `JWT_SECRET`. Le perdre rend tous les comptes introuvables : le noter dans le gestionnaire de mots de passe, à côté de la sauvegarde de la base. Ne jamais le changer sans plan de migration |
+| `PROXY_DE_CONFIANCE` | `1` : Render ajoute l'adresse du client à `X-Forwarded-For`. Sans ce réglage, le rate limiting compte tous les utilisateurs comme un seul |
 
 **Cookies** : aucun. Les sessions passent par un en-tête `Authorization`
 (jeton stocké par chaque application), donc rien à régler pour partager des
@@ -108,7 +221,7 @@ Pour chacune :
 - **Sans domaine (0 $)** : les adresses gratuites suffisent pour une démo
   (`fiyen-dashboard.pages.dev`, `fiyen-api.onrender.com`…). Elles font moins
   sérieux devant un client, et changer ensuite oblige à mettre à jour le CORS,
-  `URL_PUBLIQUE` et les variables des 4 sites.
+  `URL_PUBLIQUE`, `URL_SUIVI` et les variables des 4 sites.
 - **Avec un domaine** : 5 sous-domaines (`api`, `app`, `partenaire`,
   `livreur`, `suivi`). Si le domaine est géré par Cloudflare, chaque
   sous-domaine se branche en quelques clics, HTTPS automatique compris.
@@ -206,7 +319,7 @@ secrets, paiements éventuels.
    variables `VITE_API_BASE_URL` et `VITE_WS_BASE_URL`. Sans Git, possible
    aussi en dépôt direct : `npx wrangler pages deploy dist`.
 8. **CORS** : mettre les 4 adresses obtenues dans `CORS_ORIGINS` sur Render,
-   et `URL_PUBLIQUE`. Redémarrer l'API.
+   `URL_PUBLIQUE` et `URL_SUIVI`. Redémarrer l'API.
 9. **Données** :
    - **Production réelle** : **ne pas** lancer le jeu de démo. Créer la
      compagnie depuis l'écran « Créer un compte » du dashboard, puis ses
@@ -223,7 +336,7 @@ secrets, paiements éventuels.
     - app de suivi : la carte et la messagerie fonctionnent ;
     - reçu partagé : le lien `https://<api>/r/...` s'ouvre sur un autre téléphone.
 11. **Domaine** (facultatif au début) : acheter, brancher les 5
-    sous-domaines, mettre à jour CORS, `URL_PUBLIQUE` et les variables `VITE_*`,
+    sous-domaines, mettre à jour CORS, `URL_PUBLIQUE`, `URL_SUIVI` et les variables `VITE_*`,
     puis relancer les builds.
 
 ---

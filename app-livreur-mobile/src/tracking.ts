@@ -5,6 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 import { chargerToken, assurerJetonFrais, renouvelerSession } from './api';
 import { chargerServeur, urlApi } from './serveur';
 import { MODE_DEMO } from './demo';
+import { profilNomme, profilPour, type ProfilGps, type StatutLivreurGps } from './profilGps';
 
 /**
  * Nom de la tâche de localisation. La tâche est enregistrée au chargement du
@@ -17,17 +18,15 @@ export const TACHE_POSITION = 'fiyen-suivi-position';
 const CLE_FILE = 'fiyen_positions_en_attente';
 const CLE_DERNIER_ENVOI = 'fiyen_dernier_envoi';
 const CLE_DERNIERE_RETENUE = 'fiyen_derniere_position_retenue';
-
-/** Cadence de capture, dans la fourchette 3-5 s du cahier des charges. */
-const INTERVALLE_CAPTURE_MS = 4000;
+/** Profil GPS sous lequel la tâche tourne (voir profilGps.ts). */
+const CLE_PROFIL = 'fiyen_profil_gps';
 
 /**
- * Filtrage identique à la PWA : en dessous de ce déplacement, la position n'est
- * pas retenue — réémettre une position immobile coûte de la donnée pour rien.
- * Un envoi reste forcé passé INTERVALLE_MAX_IMMOBILE_MS pour que le backend ne
- * considère pas le livreur hors ligne (TTL de présence de 30 s).
+ * En dessous du seuil de déplacement du profil (profilGps.ts), la position
+ * n'est pas retenue — réémettre une position immobile coûte de la donnée pour
+ * rien. Un envoi reste forcé passé INTERVALLE_MAX_IMMOBILE_MS pour que le
+ * backend ne considère pas le livreur hors ligne (TTL de présence de 30 s).
  */
-const SEUIL_DEPLACEMENT_METRES = 15;
 const INTERVALLE_MAX_IMMOBILE_MS = 20000;
 
 /**
@@ -86,8 +85,11 @@ async function retenirPosition(latitude: number, longitude: number, horodatageMs
   const derniere = brutRetenue ? (JSON.parse(brutRetenue) as PositionCapturee) : null;
 
   if (derniere) {
+    // Relu à chaque position : la tâche tourne hors de React, et le profil a
+    // pu changer depuis son lancement.
+    const seuil = profilNomme(await AsyncStorage.getItem(CLE_PROFIL)).seuilDeplacementMetres;
     const immobile =
-      distanceMetres(derniere, latitude, longitude) < SEUIL_DEPLACEMENT_METRES &&
+      distanceMetres(derniere, latitude, longitude) < seuil &&
       horodatageMs - Date.parse(derniere.horodatage) < INTERVALLE_MAX_IMMOBILE_MS;
     if (immobile) return;
   }
@@ -188,13 +190,25 @@ export type ResultatDemarrage =
   | { ok: false; raison: 'permission_refusee' | 'permission_arriere_plan_refusee' | 'erreur' };
 
 /**
- * Demande les autorisations puis démarre le suivi.
+ * Demande les autorisations puis démarre le suivi, avec le profil GPS qui
+ * correspond à l'état du livreur (précision équilibrée en attente, GPS haute
+ * précision en course).
  *
  * L'autorisation d'arrière-plan doit être demandée **après** celle de premier
  * plan : Android refuse l'inverse. Elle est ce qui distingue cette app de la
  * PWA — sans elle, le suivi s'arrête à l'extinction de l'écran.
+ *
+ * Appelée à chaque changement d'état : si la tâche tourne déjà sous un autre
+ * profil, elle est arrêtée puis relancée. La documentation d'Expo ne dit pas
+ * ce que fait un second démarrage sur une tâche active ; on ne s'appuie pas
+ * sur un comportement non écrit.
  */
-export async function demarrerSuivi(): Promise<ResultatDemarrage> {
+export async function demarrerSuivi(statut: StatutLivreurGps): Promise<ResultatDemarrage> {
+  const profil = profilPour(statut);
+  if (!profil) {
+    await arreterSuivi();
+    return { ok: true };
+  }
   try {
     const premierPlan = await Location.requestForegroundPermissionsAsync();
     if (premierPlan.status !== 'granted') return { ok: false, raison: 'permission_refusee' };
@@ -204,26 +218,36 @@ export async function demarrerSuivi(): Promise<ResultatDemarrage> {
       return { ok: false, raison: 'permission_arriere_plan_refusee' };
     }
 
-    if (await Location.hasStartedLocationUpdatesAsync(TACHE_POSITION)) return { ok: true };
+    if (await Location.hasStartedLocationUpdatesAsync(TACHE_POSITION)) {
+      if ((await AsyncStorage.getItem(CLE_PROFIL)) === profil.nom) return { ok: true };
+      await Location.stopLocationUpdatesAsync(TACHE_POSITION);
+    }
 
-    await Location.startLocationUpdatesAsync(TACHE_POSITION, {
-      accuracy: Location.Accuracy.High,
-      timeInterval: INTERVALLE_CAPTURE_MS,
-      // Le filtrage à 15 m est fait en JS, pas ici : le seuil natif empêcherait
-      // aussi l'envoi périodique qui maintient la présence à l'arrêt.
-      distanceInterval: 0,
-      pausesUpdatesAutomatically: false,
-      foregroundService: {
-        notificationTitle: 'Fiyen — service en cours',
-        notificationBody: 'Votre position est transmise à votre compagnie.',
-        notificationColor: '#7C3AED',
-      },
-    });
-
+    await lancerTache(profil);
     return { ok: true };
   } catch {
     return { ok: false, raison: 'erreur' };
   }
+}
+
+async function lancerTache(profil: ProfilGps): Promise<void> {
+  await Location.startLocationUpdatesAsync(TACHE_POSITION, {
+    // Balanced : réseau et wifi, ~100 m ; High : GPS, ~10 m (documentation
+    // expo-location v57).
+    accuracy: profil.precision === 'haute' ? Location.Accuracy.High : Location.Accuracy.Balanced,
+    timeInterval: profil.intervalleCaptureMs,
+    // Le filtrage au déplacement est fait en JS, pas ici : le seuil natif empêcherait
+    // aussi l'envoi périodique qui maintient la présence à l'arrêt.
+    distanceInterval: 0,
+    pausesUpdatesAutomatically: false,
+    foregroundService: {
+      notificationTitle: 'Fiyen — service en cours',
+      notificationBody: 'Votre position est transmise à votre compagnie.',
+      // Vert forêt de la charte (le violet d'origine n'en faisait pas partie).
+      notificationColor: '#16332A',
+    },
+  });
+  await AsyncStorage.setItem(CLE_PROFIL, profil.nom);
 }
 
 export async function arreterSuivi(): Promise<void> {
@@ -231,6 +255,7 @@ export async function arreterSuivi(): Promise<void> {
     if (await Location.hasStartedLocationUpdatesAsync(TACHE_POSITION)) {
       await Location.stopLocationUpdatesAsync(TACHE_POSITION);
     }
+    await AsyncStorage.removeItem(CLE_PROFIL);
   } catch {
     // rien à faire : le suivi n'était pas actif
   }

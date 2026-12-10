@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { ajouterFondDeCarte } from '../fondDeCarte';
 
 /** Ouagadougou — vue par défaut tant qu'aucun point n'est posé. */
 const CENTRE_DEFAUT: [number, number] = [12.3714, -1.5197];
@@ -47,17 +48,7 @@ export function ChoixPoint({
 
     // Tuiles claires et désaturées : les routes colorées d'OSM
     // concurrenceraient l'épingle.
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16,
-      maxZoom: 19,
-      attribution: 'Fond de carte &copy; Esri, HERE, Garmin, &copy; contributeurs OpenStreetMap',
-    }).addTo(carte);
-    // Noms de quartiers et de voies, en couche séparée sur le fond gris.
-    // (CARTO light_all ne sert plus qu'un filigrane « API KEY REQUIRED ».)
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16,
-      maxZoom: 19,
-    }).addTo(carte);
+    ajouterFondDeCarte(carte);
 
     carte.on('click', (e: L.LeafletMouseEvent) => {
       onChangeRef.current(e.latlng.lat, e.latlng.lng);

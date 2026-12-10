@@ -135,6 +135,7 @@ func minutesEntre(a, b *time.Time) string {
 var libellesStatutCSV = map[string]string{
 	"en_attente": "En attente", "assignee": "Assignée", "recuperee": "Récupérée",
 	"en_route": "En route", "livree": "Livrée", "annulee": "Annulée",
+	"echec_livraison": "Échec de livraison",
 }
 
 // ExporterStatistiques (compagnie) — une ligne par course du mois, en CSV.

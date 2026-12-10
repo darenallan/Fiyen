@@ -23,6 +23,7 @@ const LIBELLES_STATUT_COURSE: Record<StatutCourse, string> = {
   en_route: 'En livraison',
   livree: 'Livrée',
   annulee: 'Annulée',
+  echec_livraison: 'Échec de livraison',
 };
 
 /** Prochaine étape proposée au livreur pour une course donnée. */
@@ -31,6 +32,20 @@ const ETAPE_SUIVANTE: Partial<Record<StatutCourse, { statut: StatutCourse; libel
   recuperee: { statut: 'en_route', libelle: 'Je pars en livraison' },
   en_route: { statut: 'livree', libelle: 'Colis livré' },
 };
+
+/**
+ * Motifs d'échec proposés au livreur : un choix d'un geste plutôt qu'une
+ * saisie au clavier devant une porte. La compagnie lit ce motif tel quel.
+ */
+const MOTIFS_ECHEC = [
+  'Destinataire absent',
+  'Destinataire injoignable',
+  'Adresse introuvable',
+  'Colis refusé',
+];
+
+/** L'échec ne se déclare qu'une fois le colis en main. */
+const ECHEC_POSSIBLE: StatutCourse[] = ['recuperee', 'en_route'];
 
 /**
  * Ouvre l'application de cartes du téléphone sur l'adresse de l'étape.
@@ -57,6 +72,7 @@ export function EcranLivreur({ onDeconnexion }: { onDeconnexion: () => void }) {
   const [courses, setCourses] = useState<Course[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [actionEnCours, setActionEnCours] = useState(false);
+  const [courseEnEchec, setCourseEnEchec] = useState<string | null>(null);
   const [etatTracking, setEtatTracking] = useState<EtatTracking>(ETAT_TRACKING_INITIAL);
   const [courseEnDiscussion, setCourseEnDiscussion] = useState<string | null>(null);
   const [courseARemettre, setCourseARemettre] = useState<Course | null>(null);
@@ -94,6 +110,12 @@ export function EcranLivreur({ onDeconnexion }: { onDeconnexion: () => void }) {
     else tracking.arreter();
   }, [enService]);
 
+  // GPS haute précision seulement quand le livreur porte une course.
+  const enCourse = livreur?.statut === 'en_course';
+  useEffect(() => {
+    trackingRef.current!.ajusterPrecision(enCourse);
+  }, [enCourse]);
+
   // Filet de sécurité : coupe le GPS et la socket si l'app est fermée/rechargée.
   useEffect(() => {
     const tracking = trackingRef.current!;
@@ -110,6 +132,20 @@ export function EcranLivreur({ onDeconnexion }: { onDeconnexion: () => void }) {
       setErreur(null);
     } catch (err) {
       setErreur(err instanceof ApiError ? err.message : 'Changement de statut impossible');
+    } finally {
+      setActionEnCours(false);
+    }
+  }
+
+  async function signalerEchec(course: Course, motif: string) {
+    setActionEnCours(true);
+    setErreur(null);
+    try {
+      await api.signalerEchec(course.id, motif);
+      setCourseEnEchec(null);
+      await rafraichir();
+    } catch (err) {
+      setErreur(err instanceof ApiError ? err.message : 'Signalement impossible');
     } finally {
       setActionEnCours(false);
     }
@@ -342,6 +378,37 @@ export function EcranLivreur({ onDeconnexion }: { onDeconnexion: () => void }) {
                     {course.statut === 'assignee' ? 'Itinéraire vers le retrait (A)' : 'Itinéraire vers la livraison (B)'}
                   </button>
                 )}
+                {ECHEC_POSSIBLE.includes(course.statut) && (courseEnEchec === course.id ? (
+                  <div className="motifs-echec" role="group" aria-label="Pourquoi la remise échoue-t-elle ?">
+                    <p className="attenue" style={{ margin: '12px 0 4px' }}>Pourquoi la remise échoue-t-elle ?</p>
+                    {MOTIFS_ECHEC.map((motif) => (
+                      <button
+                        key={motif}
+                        className="contour"
+                        disabled={actionEnCours}
+                        onClick={() => signalerEchec(course, motif)}
+                        style={{ marginTop: 6 }}
+                      >
+                        {motif}
+                      </button>
+                    ))}
+                    <button
+                      className="contour"
+                      onClick={() => setCourseEnEchec(null)}
+                      style={{ marginTop: 6 }}
+                    >
+                      Revenir
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    className="contour danger"
+                    onClick={() => setCourseEnEchec(course.id)}
+                    style={{ marginTop: 8 }}
+                  >
+                    Signaler un échec de remise
+                  </button>
+                ))}
                 <button
                   className="contour"
                   onClick={() => setCourseEnDiscussion(course.id)}

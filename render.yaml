@@ -1,0 +1,224 @@
+# Fiyen — blueprint Render (offre payante, région Francfort).
+#
+# Mode d'emploi : HEBERGEMENT.md, §0. Champs vérifiés le 10/12/2026 sur
+# render.com/docs/blueprint-spec ; les prix sont à reconfirmer.
+#
+# Coût mensuel attendu (à vérifier sur render.com/pricing) : API 7 $, base
+# 6 $, Key Value 10 $, les 4 sites statiques gratuits. Soit ~23 $ + stockage.
+#
+# Les adresses *.onrender.com ci-dessous supposent que Render accorde les noms
+# demandés. S'il ajoute un suffixe (nom déjà pris), corriger CORS_ORIGINS,
+# URL_* et VITE_* dans le tableau de bord, puis relancer les builds des sites.
+
+services:
+  # ── API Go ──────────────────────────────────────────────────────────────
+  - type: web
+    name: fiyen-api
+    runtime: go
+    region: frankfurt
+    # Plus petite offre payante. Nécessaire : l'offre gratuite se met en
+    # veille (coupe WebSockets et tâches de fond) et n'a pas de
+    # preDeployCommand.
+    plan: 0.5c-512mb
+    rootDir: backend
+    buildCommand: go build -trimpath -o bin/api ./cmd/api && go build -trimpath -o bin/migrate ./cmd/migrate
+    # Migrations à chaque déploiement, avant la bascule. Un échec annule le
+    # déploiement et laisse tourner la version précédente. Idempotentes
+    # (schema_migrations) : sans migration nouvelle, elles ne font rien.
+    preDeployCommand: ./bin/migrate
+    startCommand: ./bin/api
+    # Sonde de VIE, pas /health : Render redémarre l'instance après 60 s
+    # d'échec. Branché sur /health, une panne de Postgres déclencherait des
+    # redémarrages en boucle qui n'y changent rien (voir CLAUDE.md).
+    healthCheckPath: /health/live
+    # Ne déploie qu'un commit dont la CI (.github/workflows/ci.yml) est verte.
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fiyen-db
+          property: connectionString
+      # Réseau privé Render : « hôte:port », sans mot de passe ni TLS. La base
+      # Key Value n'accepte aucune connexion extérieure (ipAllowList vide).
+      - key: REDIS_ADDR
+        fromService:
+          type: keyvalue
+          name: fiyen-redis
+          property: hostport
+      - key: JWT_SECRET
+        generateValue: true
+      # 64 caractères hexadécimaux (openssl rand -hex 32), saisis à la
+      # création. Render ne génère que du base64, que l'API refuserait.
+      # LA PERDRE REND TOUS LES COMPTES INTROUVABLES : la noter ailleurs.
+      - key: CLE_TELEPHONE
+        sync: false
+      - key: PROXY_DE_CONFIANCE
+        value: "1"
+      - key: CORS_ORIGINS
+        value: https://fiyen-app.onrender.com,https://fiyen-partenaire.onrender.com,https://fiyen-livreur.onrender.com,https://fiyen-suivi.onrender.com
+      - key: URL_PUBLIQUE
+        value: https://fiyen-api.onrender.com
+      - key: URL_SUIVI
+        value: https://fiyen-suivi.onrender.com
+      - key: URL_ESPACE_PARTENAIRE
+        value: https://fiyen-partenaire.onrender.com
+      - key: TRACES_RETENTION_JOURS
+        value: "90"
+      # PAIEMENT_AGREGATEUR volontairement absent : aucun agrégateur n'est
+      # branché, le paiement est alors refusé explicitement.
+
+  # ── Redis (présence, diffusion des positions, limites de débit) ─────────
+  - type: keyvalue
+    name: fiyen-redis
+    region: frankfurt
+    plan: 256mb
+    ipAllowList: []
+    # Rien à conserver : présence et diffusion sont éphémères.
+    persistenceMode: "off"
+
+  # ── Interfaces (sites statiques, gratuits) ──────────────────────────────
+  # VITE_* est inscrit dans le site au build : un changement d'adresse
+  # demande de relancer le build. VITE_TUILES_* branche un fond de carte avec
+  # clé (dashboard/src/fondDeCarte.ts) ; vide, c'est le fond Esri sans clé,
+  # qui convient à une démo et pas à la production.
+  - type: web
+    name: fiyen-app
+    runtime: static
+    rootDir: dashboard
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - dashboard/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://fiyen-api.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://fiyen-api.onrender.com
+      - key: VITE_TUILES_URL
+        sync: false
+      - key: VITE_TUILES_ATTRIBUTION
+        sync: false
+      - key: VITE_TUILES_TAILLE
+        sync: false
+
+  - type: web
+    name: fiyen-partenaire
+    runtime: static
+    rootDir: app-partenaire
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - app-partenaire/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://fiyen-api.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://fiyen-api.onrender.com
+      - key: VITE_TUILES_URL
+        sync: false
+      - key: VITE_TUILES_ATTRIBUTION
+        sync: false
+      - key: VITE_TUILES_TAILLE
+        sync: false
+
+  - type: web
+    name: fiyen-suivi
+    runtime: static
+    rootDir: app-client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - app-client/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://fiyen-api.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://fiyen-api.onrender.com
+      - key: VITE_TUILES_URL
+        sync: false
+      - key: VITE_TUILES_ATTRIBUTION
+        sync: false
+      - key: VITE_TUILES_TAILLE
+        sync: false
+
+  - type: web
+    name: fiyen-livreur
+    runtime: static
+    rootDir: app-livreur
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - app-livreur/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://fiyen-api.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://fiyen-api.onrender.com
+
+databases:
+  - name: fiyen-db
+    region: frankfurt
+    # PostGIS est pris en charge par Render Postgres ; la migration 0001 fait
+    # le CREATE EXTENSION. S'il manquait, la migration échouerait et le
+    # déploiement serait annulé : rien ne démarre sur un schéma incomplet.
+    postgresMajorVersion: "17"
+    plan: 0.1c-256mb
+    databaseName: fiyen
+    # Connexions extérieures fermées : la base ne sert que l'API. Pour un
+    # pg_dump depuis le PC, ajouter son IP le temps de l'opération.
+    ipAllowList: []

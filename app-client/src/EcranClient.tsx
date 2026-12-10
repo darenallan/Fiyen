@@ -1,5 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { api, ApiError, type Course, type StatutCourse } from './api';
+import {
+  api,
+  ApiError,
+  assurerJetonFrais,
+  urlWebSocketCourse,
+  type Course,
+  type StatutCourse,
+} from './api';
 import { ChatMasque } from './ChatMasque';
 
 // Chargée à la demande : Leaflet pèse ~45 Ko compressés, inutiles tant
@@ -9,70 +16,28 @@ import { Marque } from './Marque';
 import { NavBas, type Onglet } from './composants/NavBas';
 import { SqueletteCourse, SqueletteEtapes } from './composants/Squelette';
 import { Route } from './composants/Route';
+import { IconeAlerte, IconeColis, IconeMoto, IconeVerrou } from './composants/Icones';
 import {
-  IconeAlerte,
-  IconeCheck,
-  IconeColis,
-  IconeMaison,
-  IconeMoto,
-  IconeProfil,
-  IconeVerrou,
-} from './composants/Icones';
-
-/** Rafraîchissement lent : le statut évolue à l'échelle de la minute. */
-const INTERVALLE_RAFRAICHISSEMENT_MS = 20000;
-
-const EN_LIVRAISON: StatutCourse[] = ['assignee', 'recuperee', 'en_route'];
-
-/** Étapes visibles par le client, dans l'ordre du parcours réel du colis.
- *  Chaque étape porte une icône : sur une liste de cinq lignes, un pictogramme
- *  se repère bien plus vite qu'un libellé lu de bout en bout. */
-const ETAPES: { statut: StatutCourse; libelle: string; Icone: typeof IconeColis }[] = [
-  { statut: 'en_attente', libelle: 'Commande reçue', Icone: IconeCheck },
-  { statut: 'assignee', libelle: 'Livreur assigné', Icone: IconeProfil },
-  { statut: 'recuperee', libelle: 'Colis récupéré', Icone: IconeColis },
-  { statut: 'en_route', libelle: 'En route vers vous', Icone: IconeMoto },
-  { statut: 'livree', libelle: 'Livré', Icone: IconeMaison },
-];
-
-const TITRES: Record<StatutCourse, string> = {
-  en_attente: 'Commande enregistrée',
-  assignee: 'Un livreur arrive',
-  recuperee: 'Votre colis est pris en charge',
-  en_route: 'Votre colis arrive',
-  livree: 'Colis livré',
-  annulee: 'Commande annulée',
-};
-
-/** Ce que le client doit comprendre en une phrase, sans avoir à déduire. */
-const EXPLICATIONS: Record<StatutCourse, string> = {
-  en_attente: 'Votre compagnie cherche un livreur disponible.',
-  assignee: 'Il part récupérer votre colis.',
-  recuperee: 'Le colis est entre ses mains.',
-  en_route: 'Suivez sa position en direct ci-dessous.',
-  livree: 'Livraison terminée. Merci !',
-  annulee: 'Cette commande a été annulée.',
-};
-
-function indexEtape(statut: StatutCourse): number {
-  const i = ETAPES.findIndex((e) => e.statut === statut);
-  return i < 0 ? 0 : i;
-}
-
-/** Avancement en pourcentage, pour la barre du héros. */
-function progression(statut: StatutCourse): number {
-  return Math.round((indexEtape(statut) / (ETAPES.length - 1)) * 100);
-}
+  EN_LIVRAISON,
+  ETAPES,
+  EXPLICATIONS,
+  INTERVALLE_RAFRAICHISSEMENT_MS,
+  TITRES,
+  indexEtape,
+  progression,
+  estCloseSansLivraison,
+} from './statuts';
 
 function libelleBadge(statut: StatutCourse): { texte: string; classe: string } {
   if (statut === 'livree') return { texte: 'Livrée', classe: 'succes' };
   if (statut === 'annulee') return { texte: 'Annulée', classe: 'erreur' };
+  if (statut === 'echec_livraison') return { texte: 'Non aboutie', classe: 'erreur' };
   if (statut === 'en_attente') return { texte: 'En attente', classe: '' };
   return { texte: 'En cours', classe: 'actif' };
 }
 
 function Etapes({ course }: { course: Course }) {
-  if (course.statut === 'annulee') return null;
+  if (estCloseSansLivraison(course.statut)) return null;
   const indexCourant = ETAPES.findIndex((e) => e.statut === course.statut);
 
   const heure = new Date(course.updated_at).toLocaleTimeString('fr-FR', {
@@ -216,7 +181,7 @@ export function EcranClient({ onDeconnexion }: { onDeconnexion: () => void }) {
                   <h1 style={{ marginTop: 16 }}>{TITRES[courseActive.statut]}</h1>
                   <p className="sous">{EXPLICATIONS[courseActive.statut]}</p>
 
-                  {courseActive.statut !== 'annulee' && (
+                  {!estCloseSansLivraison(courseActive.statut) && (
                     <>
                       <Route progression={progression(courseActive.statut)} />
                       <div className="heros-progres">
@@ -241,7 +206,15 @@ export function EcranClient({ onDeconnexion }: { onDeconnexion: () => void }) {
 
                 {suiviPossible && (
                   <Suspense fallback={<p className="attenue">Chargement de la carte…</p>}>
-                    <CarteSuivi courseId={courseActive.id} />
+                    <CarteSuivi
+                      cle={courseActive.id}
+                      ouvrirSocket={async () => {
+                        // Le jeton part dans l'URL du handshake et ne peut pas
+                        // être rejoué : il doit être frais *avant* l'ouverture.
+                        await assurerJetonFrais();
+                        return urlWebSocketCourse(courseActive.id);
+                      }}
+                    />
                   </Suspense>
                 )}
 

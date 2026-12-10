@@ -2,6 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { api, ApiError, decodeRole, setToken } from './api';
 import { Marque } from './Marque';
 import { IconeAlerte } from './composants/Icones';
+import {
+  IDENTIFIANTS_COLLABORATRICE,
+  IDENTIFIANTS_DEMO,
+  INVITATION_DEMO,
+  MODE_DEMO,
+} from './demo/identifiants';
 
 /**
  * Connexion, et activation d'un compte invité.
@@ -10,10 +16,17 @@ import { IconeAlerte } from './composants/Icones';
  * ne sait pas qu'il doit chercher un écran différent, et l'envoyer ailleurs
  * serait une occasion de le perdre.
  */
-export function Login({ onConnecte }: { onConnecte: () => void }) {
+export function Login({
+  onConnecte,
+  onRetour,
+}: {
+  onConnecte: () => void;
+  /** Présent quand on vient de l'accueil d'un particulier : y revenir. */
+  onRetour?: () => void;
+}) {
   const [activation, setActivation] = useState(false);
-  const [telephone, setTelephone] = useState('');
-  const [motDePasse, setMotDePasse] = useState('');
+  const [telephone, setTelephone] = useState(MODE_DEMO ? IDENTIFIANTS_DEMO.telephone : '');
+  const [motDePasse, setMotDePasse] = useState(MODE_DEMO ? IDENTIFIANTS_DEMO.motDePasse : '');
   const [code, setCode] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -51,13 +64,20 @@ export function Login({ onConnecte }: { onConnecte: () => void }) {
           <Marque taille="grand" />
         </div>
 
+        {onRetour && (
+          <button type="button" className="lien" onClick={onRetour}>
+            ← Demander un livreur
+          </button>
+        )}
         <h1 style={{ marginBottom: 8 }}>
           {activation ? 'Activer votre compte' : 'Connexion'}
         </h1>
         <p className="attenue" style={{ marginTop: 0, marginBottom: 24 }}>
           {activation
             ? 'Saisissez le code à 6 chiffres que votre entreprise vous a transmis.'
-            : 'Espace des entreprises clientes.'}
+            : onRetour
+              ? 'Retrouvez vos livraisons.'
+              : 'Espace des entreprises clientes.'}
         </p>
 
         {erreur && (
@@ -111,7 +131,7 @@ export function Login({ onConnecte }: { onConnecte: () => void }) {
           </button>
         </form>
 
-        <button
+        {!onRetour && <button
           type="button"
           className="lien centre"
           onClick={() => {
@@ -122,7 +142,38 @@ export function Login({ onConnecte }: { onConnecte: () => void }) {
           {activation
             ? 'J’ai déjà un compte'
             : 'J’ai reçu un code d’invitation'}
-        </button>
+        </button>}
+
+        {MODE_DEMO && !onRetour && (
+          <div className="carte" style={{ marginTop: 18 }}>
+            <p className="attenue" style={{ marginTop: 0 }}>
+              Démonstration — choisissez un rôle :
+            </p>
+            {(
+              [
+                ['Compte principal (gère l’entreprise)', IDENTIFIANTS_DEMO.telephone, IDENTIFIANTS_DEMO.motDePasse, false],
+                ['Collaboratrice (commande seulement)', IDENTIFIANTS_COLLABORATRICE.telephone, IDENTIFIANTS_COLLABORATRICE.motDePasse, false],
+                [`Nouvel invité (code ${INVITATION_DEMO.code})`, INVITATION_DEMO.telephone, 'motdepasse123', true],
+              ] as const
+            ).map(([libelle, tel, mdp, invite]) => (
+              <button
+                key={tel}
+                type="button"
+                className="lien"
+                style={{ display: 'block', textAlign: 'left', padding: '6px 0' }}
+                onClick={() => {
+                  setActivation(invite);
+                  setTelephone(tel);
+                  setMotDePasse(mdp);
+                  setCode(invite ? INVITATION_DEMO.code : '');
+                  setErreur(null);
+                }}
+              >
+                {libelle}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

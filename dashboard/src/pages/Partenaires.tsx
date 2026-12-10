@@ -18,7 +18,21 @@ interface Partenaire {
   nb_collaborateurs: number;
   nb_courses: number;
   created_at: string;
+  /** `particulier` : inscrit seul depuis le lien public de la compagnie. */
+  type?: 'entreprise' | 'particulier';
+  /** Présent si le partenaire est facturé au kilo plutôt qu'au barème. */
+  prix_par_kg?: number;
 }
+
+interface VersionTarif {
+  id: string;
+  prix_par_kg: number | null;
+  devise: string;
+  motif?: string;
+  created_at: string;
+}
+
+const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} F CFA`;
 
 interface Collaborateur {
   id: string;
@@ -100,6 +114,7 @@ export function Partenaires() {
                 <th>Repère</th>
                 <th>Comptes</th>
                 <th>Courses</th>
+                <th>Facturation</th>
                 <th>Statut</th>
                 <th />
               </tr>
@@ -227,6 +242,7 @@ function LignePartenaire({
   onChange: () => Promise<void>;
 }) {
   const [enCours, setEnCours] = useState(false);
+  const [tarifOuvert, setTarifOuvert] = useState(false);
 
   async function basculerStatut() {
     setEnCours(true);
@@ -243,10 +259,25 @@ function LignePartenaire({
   return (
     <>
       <tr>
-        <td>{p.nom}</td>
+        <td>
+          {p.nom}
+          {p.type === 'particulier' && (
+            <span className="muted-inline" style={{ marginLeft: 8 }}>· particulier</span>
+          )}
+        </td>
         <td className="muted-inline">{p.repere ?? '—'}</td>
-        <td>{p.nb_collaborateurs + 1}</td>
+        <td>{p.type === 'particulier' ? '—' : p.nb_collaborateurs + 1}</td>
         <td>{p.nb_courses}</td>
+        <td>
+          {p.prix_par_kg ? (
+            <span className="badge actif" style={{ whiteSpace: 'nowrap' }}>
+              <span className="pastille" />
+              Au kilo · {fcfa(p.prix_par_kg)}
+            </span>
+          ) : (
+            <span className="muted-inline">Barème</span>
+          )}
+        </td>
         <td>
           <span className={`badge ${p.statut === 'actif' ? 'dispo' : ''}`}>
             <span className="pastille" />
@@ -254,22 +285,169 @@ function LignePartenaire({
           </span>
         </td>
         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-          <button className="secondaire" onClick={onBasculer} aria-expanded={ouvert}>
-            {ouvert ? 'Masquer' : 'Comptes'}
+          <button
+            className="secondaire"
+            onClick={() => setTarifOuvert((v) => !v)}
+            aria-expanded={tarifOuvert}
+          >
+            {tarifOuvert ? 'Masquer' : 'Facturation'}
           </button>{' '}
+          {p.type !== 'particulier' && (
+            <>
+              <button className="secondaire" onClick={onBasculer} aria-expanded={ouvert}>
+                {ouvert ? 'Masquer' : 'Comptes'}
+              </button>{' '}
+            </>
+          )}
           <button className="secondaire" onClick={basculerStatut} disabled={enCours}>
             {p.statut === 'actif' ? 'Suspendre' : 'Réactiver'}
           </button>
         </td>
       </tr>
+      {tarifOuvert && (
+        <tr>
+          <td colSpan={7} style={{ background: 'var(--creme-2)' }}>
+            <TarifKg partenaire={p} onChange={onChange} />
+          </td>
+        </tr>
+      )}
       {ouvert && (
         <tr>
-          <td colSpan={6} style={{ background: 'var(--creme-2)' }}>
+          <td colSpan={7} style={{ background: 'var(--creme-2)' }}>
             <Comptes partenaire={p} onChange={onChange} />
           </td>
         </tr>
       )}
     </>
+  );
+}
+
+/**
+ * Facturation au kilo d'un partenaire.
+ *
+ * L'opérateur saisit le prix du kilo à la main, partenaire par partenaire :
+ * « Sahel Distribution envoie 10 kg, le kilo fait 250 F ». Ce prix remplace le
+ * barème pour les commandes de ce partenaire ; les commandes déjà passées
+ * gardent le prix figé à leur création.
+ *
+ * Chaque changement est une nouvelle version, jamais une modification : la
+ * liste ci-dessous est l'historique réel, avec le motif saisi.
+ */
+function TarifKg({ partenaire: p, onChange }: { partenaire: Partenaire; onChange: () => Promise<void> }) {
+  const [historique, setHistorique] = useState<VersionTarif[]>([]);
+  const [prix, setPrix] = useState(p.prix_par_kg ? String(p.prix_par_kg) : '');
+  const [motif, setMotif] = useState('');
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const charger = useCallback(async () => {
+    try {
+      const rep = await api.get<{ historique: VersionTarif[] }>(`/api/partenaires/${p.id}/tarif`);
+      setHistorique(rep.historique);
+    } catch (err) {
+      setErreur(err instanceof ApiError ? err.message : 'Lecture impossible');
+    }
+  }, [p.id]);
+
+  useEffect(() => {
+    void charger();
+  }, [charger]);
+
+  async function publier(valeur: number | null) {
+    setErreur(null);
+    setEnCours(true);
+    try {
+      await api.post(`/api/partenaires/${p.id}/tarif`, { prix_par_kg: valeur, motif });
+      setMotif('');
+      await charger();
+      await onChange();
+    } catch (err) {
+      setErreur(err instanceof ApiError ? err.message : 'Enregistrement impossible');
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const v = Number(prix);
+    if (!Number.isInteger(v) || v <= 0) {
+      setErreur('Un prix entier en francs, supérieur à 0.');
+      return;
+    }
+    void publier(v);
+  }
+
+  const v = Number(prix);
+  const apercu = Number.isInteger(v) && v > 0;
+
+  return (
+    <div className="tarif-kg">
+      <div>
+        <h3 style={{ marginTop: 0 }}>Facturation de {p.nom}</h3>
+        <p className="muted-inline" style={{ marginTop: 0 }}>
+          {p.prix_par_kg
+            ? `Facturé au kilo : ${fcfa(p.prix_par_kg)} le kg. Le poids est demandé à chaque commande.`
+            : 'Facturé au barème de la compagnie. Fixez un prix du kilo pour le facturer au poids.'}
+        </p>
+        <form onSubmit={onSubmit}>
+          <label>
+            Prix du kilo (F CFA)
+            <input
+              value={prix}
+              onChange={(e) => setPrix(e.target.value.replace(/\D/g, ''))}
+              inputMode="numeric"
+              placeholder="250"
+              required
+              style={{ width: 120 }}
+            />
+          </label>
+          <label>
+            Motif (facultatif)
+            <input
+              value={motif}
+              onChange={(e) => setMotif(e.target.value)}
+              placeholder="Tarif négocié 2027"
+              maxLength={200}
+              style={{ minWidth: 200 }}
+            />
+          </label>
+          <button type="submit" disabled={enCours}>
+            {p.prix_par_kg ? 'Changer le prix' : 'Facturer au kilo'}
+          </button>
+          {p.prix_par_kg && (
+            <button type="button" className="secondaire" disabled={enCours} onClick={() => void publier(null)}>
+              Revenir au barème
+            </button>
+          )}
+        </form>
+        {apercu && (
+          <p className="tarif-kg-apercu">
+            {[1, 10, 25].map((k) => `${k} kg → ${fcfa(k * v)}`).join('   ·   ')}
+          </p>
+        )}
+        {erreur && <p className="erreur">{erreur}</p>}
+      </div>
+
+      <div>
+        <h3 style={{ marginTop: 0 }}>Historique</h3>
+        {historique.length === 0 ? (
+          <p className="muted-inline">Aucun changement : ce partenaire a toujours suivi le barème.</p>
+        ) : (
+          <ul className="tarif-kg-historique">
+            {historique.map((t) => (
+              <li key={t.id}>
+                <strong>{t.prix_par_kg ? `${fcfa(t.prix_par_kg)} / kg` : 'Retour au barème'}</strong>
+                <span className="muted-inline">
+                  {' '}· {new Date(t.created_at).toLocaleDateString('fr-FR')}
+                  {t.motif ? ` · ${t.motif}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }
 

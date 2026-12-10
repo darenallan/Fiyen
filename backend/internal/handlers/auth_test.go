@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/google/uuid"
 
 	"fiyen-backend/internal/config"
 	"fiyen-backend/internal/testdb"
@@ -45,7 +44,7 @@ func TestInscriptionDestinataire_NumeroDejaLivreRend409SansCreerDeCompte(t *test
 	deps := &Deps{DB: pool, Config: &config.Config{JWTSecret: "secret-de-test", JWTDureeMinutes: 30, RefreshDureeJours: 30}}
 	app := appInscription(deps)
 
-	telephone := "+2267" + strings.ReplaceAll(uuid.NewString(), "-", "")[:7]
+	telephone := testdb.TelephoneAleatoire()
 	hash := util.HashTelephone(telephone)
 	if _, err := pool.Exec(ctx, `INSERT INTO destinataires (nom, telephone_hash) VALUES ('Déjà livré', $1)`, hash); err != nil {
 		t.Fatalf("destinataire: %v", err)
@@ -72,7 +71,7 @@ func TestInscriptionDestinataire_NumeroNeufRend201(t *testing.T) {
 	deps := &Deps{DB: pool, Config: &config.Config{JWTSecret: "secret-de-test", JWTDureeMinutes: 30, RefreshDureeJours: 30}}
 	app := appInscription(deps)
 
-	telephone := "+2267" + strings.ReplaceAll(uuid.NewString(), "-", "")[:7]
+	telephone := testdb.TelephoneAleatoire()
 	hash := util.HashTelephone(telephone)
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM destinataires WHERE telephone_hash = $1`, hash)

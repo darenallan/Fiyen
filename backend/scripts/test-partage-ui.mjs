@@ -232,6 +232,14 @@ function urlDuMessageWhatsApp(ouverture) {
   return { ok: true, texte, url: m[0] };
 }
 
+/** Tant que la course n'est pas livrée, le message porte le lien de suivi en
+ *  direct (`/suivi/:jeton`, page d'app-client) ; le reçu (`/r/:jeton`) partage
+ *  le même jeton. On vérifie les deux côtés serveur à partir de ce jeton. */
+function jetonDuLienSuivi(url) {
+  const m = url.match(/\/suivi\/([A-Za-z0-9_-]+)$/);
+  return m ? m[1] : null;
+}
+
 try {
   // ===================== Espace partenaire =====================
   titre('Espace partenaire');
@@ -289,9 +297,15 @@ try {
     const decode = urlDuMessageWhatsApp(ouverturePartenaire);
     verifier('l’ouverture cible wa.me sans numéro (choix du contact laissé à l’utilisateur)', decode.ok, decode.raison);
     if (decode.ok) {
-      verifier('le message contient une URL de reçu', decode.url.includes('/r/'), decode.url);
+      // Commande encore en attente : ce qui sert au destinataire est le suivi.
+      const jeton = jetonDuLienSuivi(decode.url);
+      verifier('commande en cours : le message porte le lien de suivi en direct', jeton !== null, decode.url);
 
-      const pageRecu = await fetch(decode.url);
+      const suivi = await fetch(`${API}/api/public/suivi/${jeton}`);
+      const suiviJson = suivi.ok ? await suivi.json() : null;
+      verifier('le jeton du lien ouvre le suivi public', suiviJson?.numero === cmd.json.numero, `statut ${suivi.status}`);
+
+      const pageRecu = await fetch(`${API}/r/${jeton}`);
       verifier('cette URL rend bien une page (le lien est réel, pas un gabarit)', pageRecu.status === 200, `statut ${pageRecu.status}`);
       const html = await pageRecu.text();
       verifier('la page publique reprend le numéro de la commande', html.includes(cmd.json.numero));
@@ -345,7 +359,12 @@ try {
     const decode = urlDuMessageWhatsApp(ouvertureDashResult);
     verifier('l’ouverture cible wa.me sans numéro', decode.ok, decode.raison);
     if (decode.ok) {
-      const pageRecu = await fetch(decode.url);
+      const jeton = jetonDuLienSuivi(decode.url);
+      verifier('commande en cours : le dashboard envoie aussi le lien de suivi', jeton !== null, decode.url);
+      const suivi = await fetch(`${API}/api/public/suivi/${jeton}`);
+      const corpsSuivi = await suivi.text();
+      verifier('le suivi public ne nomme pas le livreur non plus', suivi.ok && !corpsSuivi.includes('Livreur'), `statut ${suivi.status}`);
+      const pageRecu = await fetch(`${API}/r/${jeton}`);
       verifier('le lien émis depuis le dashboard fonctionne aussi', pageRecu.status === 200, `statut ${pageRecu.status}`);
       const html = await pageRecu.text();
       // Le coeur de la garantie, vérifié une seconde fois côté dashboard : ce

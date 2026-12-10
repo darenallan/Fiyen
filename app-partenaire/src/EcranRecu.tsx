@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { api, ApiError, urlMediaPreuve, type Preuve, type Recu } from './api';
+import { api, ApiError, formaterPrix, urlMediaPreuve, type Facturation, type Preuve, type Recu } from './api';
 import { IconeAlerte, IconeRetour } from './composants/Icones';
 import type { Trajet } from './CarteTrajet';
 
@@ -29,6 +29,10 @@ const ETAPES: Record<string, string> = {
   en_route: 'En route',
   livree: 'Livré',
   annulee: 'Annulée',
+  echec_livraison: 'Échec de livraison',
+  livreur_retire: 'Livreur remplacé',
+  paiement_recu: 'Paiement reçu',
+  poids_corrige: 'Poids corrigé à la pesée',
 };
 
 /**
@@ -36,10 +40,65 @@ const ETAPES: Record<string, string> = {
  * varie : appeler « reçu de livraison » un colis pas encore parti serait faux
  * sur un papier qu'on classe.
  */
-function titreDocument(statut: string): string {
-  if (statut === 'livree') return 'Reçu de livraison';
+function titreDocument(statut: string, facture: boolean): string {
+  // Une course livrée dont le prix est figé est due : le document est une
+  // facture. Sans prix, il reste un reçu — on ne facture pas un montant
+  // qu'on ne connaît pas.
+  if (statut === 'livree') return facture ? 'Facture' : 'Reçu de livraison';
   if (statut === 'annulee') return 'Commande annulée';
+  if (statut === 'echec_livraison') return 'Livraison non aboutie';
   return 'Bon de commande';
+}
+
+const kg = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kg`;
+
+/**
+ * Le détail de ce qui est dû. Au kilo, le calcul est écrit en toutes lettres
+ * (« 11,5 kg × 200 F ») : une facture que le client peut refaire de tête ne
+ * se conteste pas au téléphone.
+ */
+function BlocFacturation({ f }: { f: Facturation }) {
+  const prix = (v: number) => formaterPrix(v, f.devise);
+  const poids = f.poids_constate_kg ?? f.poids_declare_kg;
+  const corrige = f.prix_final !== undefined && f.prix_estime !== undefined && f.prix_final !== f.prix_estime;
+  return (
+    <section className="recu-bloc">
+      <p className="surtitre">Facturation</p>
+      <table className="recu-facture">
+        <tbody>
+          {f.mode === 'poids' ? (
+            <>
+              {f.poids_declare_kg !== undefined && (
+                <tr><td>Poids déclaré à la commande</td><td>{kg(f.poids_declare_kg)}</td></tr>
+              )}
+              {f.poids_constate_kg !== undefined && (
+                <tr><td>Poids pesé au retrait</td><td>{kg(f.poids_constate_kg)}</td></tr>
+              )}
+              {f.prix_par_kg !== undefined && (
+                <tr><td>Prix du kilo</td><td>{prix(f.prix_par_kg)}</td></tr>
+              )}
+              {poids !== undefined && f.prix_par_kg !== undefined && (
+                <tr><td>Calcul</td><td>{kg(poids)} × {prix(f.prix_par_kg)}</td></tr>
+              )}
+            </>
+          ) : (
+            <tr>
+              <td>
+                Course
+                {f.distance_km !== undefined &&
+                  ` · environ ${f.distance_km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`}
+              </td>
+              <td>{prix(f.montant)}</td>
+            </tr>
+          )}
+          {corrige && (
+            <tr className="attenue"><td>Prix annoncé à la commande</td><td>{prix(f.prix_estime!)}</td></tr>
+          )}
+          <tr className="recu-total"><td>Total</td><td>{prix(f.montant)}</td></tr>
+        </tbody>
+      </table>
+    </section>
+  );
 }
 
 function horodatage(iso: string): string {
@@ -99,11 +158,16 @@ export function EcranRecu({
     setPartageEnCours(true);
     setErreurPartage(null);
     try {
-      const { url } = await api.lienPartageRecu(commandeID);
+      const { url, url_suivi } = await api.lienPartageRecu(commandeID);
       // `wa.me/?text=` sans numéro : la plateforme ne connaît que
       // `telephone_hash`, jamais le numéro en clair du destinataire. C'est
       // celui qui partage qui choisit le contact depuis son propre téléphone.
-      const message = `Reçu de livraison ${recu.numero} — ${recu.compagnie_nom}\n${url}`;
+      // Tant que le colis n'est pas remis, ce qui sert au destinataire est le
+      // suivi en direct ; après, c'est le reçu. Même jeton derrière les deux.
+      const enCours = !['livree', 'annulee', 'echec_livraison'].includes(recu.statut);
+      const message = enCours
+        ? `Suivez votre livraison ${recu.numero} — ${recu.compagnie_nom}, en direct :\n${url_suivi}`
+        : `Reçu de livraison ${recu.numero} — ${recu.compagnie_nom}\n${url}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
     } catch (err) {
       setErreurPartage(err instanceof ApiError ? err.message : 'Partage impossible');
@@ -151,11 +215,14 @@ export function EcranRecu({
           <div>
             <p className="recu-compagnie">{recu.compagnie_nom}</p>
             {recu.partenaire_nom && (
-              <p className="recu-partenaire">pour {recu.partenaire_nom}</p>
+              <p className="recu-partenaire">
+                {recu.facturation ? 'Facturé à' : 'pour'} {recu.partenaire_nom}
+              </p>
             )}
+            {recu.partenaire_repere && <p className="attenue">{recu.partenaire_repere}</p>}
           </div>
           <div className="recu-reference">
-            <p className="surtitre">{titreDocument(recu.statut)}</p>
+            <p className="surtitre">{titreDocument(recu.statut, Boolean(recu.facturation))}</p>
             {/* Le numéro de la course fait office de référence : une seconde
                 numérotation obligerait à demander « lequel des deux ? » à
                 chaque appel. */}
@@ -194,10 +261,18 @@ export function EcranRecu({
           </section>
         )}
 
+        {recu.facturation && <BlocFacturation f={recu.facturation} />}
+
         {recu.preuve && <BlocPreuve courseId={commandeID} preuve={recu.preuve} />}
 
         <section className="recu-bloc">
           <p className="surtitre">Déroulé</p>
+
+          {recu.motif_cloture && (
+            <p className="recu-motif">
+              <strong>Motif :</strong> {recu.motif_cloture}
+            </p>
+          )}
           {recu.journal.length === 0 ? (
             <p className="attenue">Aucune étape enregistrée.</p>
           ) : (

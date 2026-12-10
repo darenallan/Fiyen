@@ -3,6 +3,7 @@ import {
   api,
   ApiError,
   formaterPrix,
+  lirePoids,
   type BrouillonCommande,
   type Commande,
   type Destinataire,
@@ -58,6 +59,7 @@ const BROUILLON_VIDE: BrouillonCommande = {
   longitude_arrivee: null,
   description_colis: '',
   instructions: '',
+  poids_kg: '',
 };
 
 function lireBrouillon(): BrouillonCommande {
@@ -75,10 +77,13 @@ function lireBrouillon(): BrouillonCommande {
 export function EcranCommander({
   adresseParDefaut,
   repereParDefaut = '',
+  prixParKg,
   onEnvoyee,
 }: {
   adresseParDefaut: string;
   repereParDefaut?: string;
+  /** Présent si le compte est facturé au kilo : le poids devient obligatoire. */
+  prixParKg?: number;
   onEnvoyee: (commande: Commande) => void;
 }) {
   const [etape, setEtape] = useState<Etape>('depart');
@@ -153,7 +158,12 @@ export function EcranCommander({
           brouillon.destinataire_telephone.trim().length >= 8
         );
       case 'colis':
-        return true; // la description aide le livreur mais ne conditionne rien
+        // Facturé au kilo, le poids fait le prix : sans lui, rien à annoncer.
+        // Sinon la description et le poids aident le livreur sans rien
+        // conditionner — mais un poids saisi doit être lisible.
+        return prixParKg
+          ? lirePoids(brouillon.poids_kg) !== null
+          : brouillon.poids_kg.trim() === '' || lirePoids(brouillon.poids_kg) !== null;
       default:
         return true;
     }
@@ -365,6 +375,24 @@ export function EcranCommander({
           </p>
 
           <label>
+            {prixParKg ? 'Poids du colis (kg)' : 'Poids approximatif (kg, facultatif)'}
+            <input
+              value={brouillon.poids_kg}
+              onChange={(e) => maj('poids_kg', e.target.value.replace(/[^\d.,]/g, ''))}
+              inputMode="decimal"
+              placeholder="10"
+              required={Boolean(prixParKg)}
+            />
+          </label>
+          {prixParKg ? (
+            <p className="aide">
+              Vous êtes facturé au kilo : {formaterPrix(prixParKg)} le kg. Le
+              livreur pèse au retrait ; si le poids diffère, le prix est
+              recalculé et l’écart figure sur la facture.
+            </p>
+          ) : null}
+
+          <label>
             Consigne au livreur
             <textarea
               value={brouillon.instructions}
@@ -423,6 +451,12 @@ export function EcranCommander({
               <span>{brouillon.instructions}</span>
             </div>
           )}
+          {lirePoids(brouillon.poids_kg) !== null && (
+            <div className="recap-ligne">
+              <IconeColis />
+              <span>{lirePoids(brouillon.poids_kg)!.toLocaleString('fr-FR')} kg</span>
+            </div>
+          )}
 
           {/* Le prix vient du barème publié par la compagnie, calculé par le
               serveur. Sans barème, ou sans les épingles qu'il demande, on dit
@@ -435,8 +469,10 @@ export function EcranCommander({
                 <p className="surtitre">Prix de la course</p>
                 <p className="recap-prix-montant">{formaterPrix(estimation.prix, estimation.devise)}</p>
                 <p className="attenue">
-                  D’après le barème de votre compagnie
-                  {estimation.distance_km !== undefined &&
+                  {estimation.mode === 'poids' && estimation.prix_par_kg !== undefined && estimation.poids_kg !== undefined
+                    ? `${estimation.poids_kg.toLocaleString('fr-FR')} kg × ${formaterPrix(estimation.prix_par_kg, estimation.devise)} le kg`
+                    : 'D’après le barème de votre compagnie'}
+                  {estimation.mode !== 'poids' && estimation.distance_km !== undefined &&
                     ` · environ ${estimation.distance_km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`}
                   . Ce prix est enregistré avec la commande.
                 </p>
@@ -485,7 +521,11 @@ export function EcranCommander({
         <p className="aide centre">
           {etape === 'depart'
             ? 'Indiquez au moins l’adresse de retrait.'
-            : 'Le nom, le téléphone et l’adresse du destinataire sont nécessaires.'}
+            : etape === 'colis'
+              ? prixParKg
+                ? 'Indiquez le poids du colis en kilos : il fait le prix.'
+                : 'Le poids saisi est illisible : un nombre de kilos, comme 2,5.'
+              : 'Le nom, le téléphone et l’adresse du destinataire sont nécessaires.'}
         </p>
       )}
     </div>

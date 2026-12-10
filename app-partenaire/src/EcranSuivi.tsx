@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { ajouterFondDeCarte } from './fondDeCarte';
 import {
   api,
   ApiError,
@@ -12,6 +13,7 @@ import {
   type StatutCourse,
 } from './api';
 import { IconeAlerte, IconeCheck, IconeRetour } from './composants/Icones';
+import { BlocPaiement } from './BlocPaiement';
 
 /**
  * Suivi d'une commande.
@@ -54,6 +56,7 @@ export function EcranSuivi({
   const [connecte, setConnecte] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [annulation, setAnnulation] = useState(false);
+  const [envoiSuivi, setEnvoiSuivi] = useState(false);
 
   const conteneurRef = useRef<HTMLDivElement | null>(null);
   const carteRef = useRef<L.Map | null>(null);
@@ -92,6 +95,10 @@ export function EcranSuivi({
   }, [commandeID, version]);
 
   // --- Carte ---
+  // Le conteneur n'est rendu qu'une fois la fiche chargée (écran d'attente
+  // avant) : un effet sans dépendance tournerait au premier rendu, ne
+  // trouverait pas le conteneur, et la carte ne se créerait jamais.
+  const fichePrete = commande !== null;
   useEffect(() => {
     if (carteRef.current || !conteneurRef.current) return;
 
@@ -101,17 +108,7 @@ export function EcranSuivi({
       zoomControl: false,
       attributionControl: true,
     });
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16,
-      maxZoom: 19,
-      attribution: 'Fond de carte &copy; Esri, HERE, Garmin, &copy; contributeurs OpenStreetMap',
-    }).addTo(carte);
-    // Noms de quartiers et de voies, en couche séparée sur le fond gris.
-    // (CARTO light_all ne sert plus qu'un filigrane « API KEY REQUIRED ».)
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16,
-      maxZoom: 19,
-    }).addTo(carte);
+    ajouterFondDeCarte(carte);
     carteRef.current = carte;
 
     return () => {
@@ -119,7 +116,7 @@ export function EcranSuivi({
       carteRef.current = null;
       marqueurRef.current = null;
     };
-  }, []);
+  }, [fichePrete]);
 
   // Les deux extrémités de la course, posées dès que la fiche est connue.
   useEffect(() => {
@@ -248,6 +245,23 @@ export function EcranSuivi({
     carte.panTo(point, { animate: true });
   }, [position]);
 
+  async function envoyerSuivi() {
+    setEnvoiSuivi(true);
+    setErreur(null);
+    try {
+      const { url_suivi } = await api.lienPartageRecu(commandeID);
+      // `wa.me/?text=` sans numéro : la plateforme ne connaît que
+      // `telephone_hash`. C'est le partenaire qui choisit le contact depuis
+      // son propre téléphone.
+      const message = `Suivez votre livraison ${commande?.numero ?? ''} en direct :\n${url_suivi}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+    } catch (err) {
+      setErreur(err instanceof ApiError ? err.message : 'Lien de suivi indisponible');
+    } finally {
+      setEnvoiSuivi(false);
+    }
+  }
+
   async function annuler() {
     setAnnulation(true);
     setErreur(null);
@@ -280,7 +294,10 @@ export function EcranSuivi({
     );
   }
 
-  const annulee = commande.statut === 'annulee';
+  // Close sans livraison : annulée (par le partenaire avant assignation, ou
+  // par la compagnie ensuite) ou en échec de remise. Les étapes s'arrêtent.
+  const annulee = commande.statut === 'annulee' || commande.statut === 'echec_livraison';
+  const echec = commande.statut === 'echec_livraison';
   const indexCourant = ETAPES.findIndex((e) => e.statut === commande.statut);
 
   return (
@@ -292,12 +309,25 @@ export function EcranSuivi({
 
       <div className="heros">
         <p className="surtitre">{commande.numero}</p>
-        <h1>{annulee ? 'Commande annulée' : ETAPES[indexCourant]?.libelle ?? commande.statut}</h1>
+        <h1>
+          {echec
+            ? 'Livraison non aboutie'
+            : annulee
+              ? 'Commande annulée'
+              : ETAPES[indexCourant]?.libelle ?? commande.statut}
+        </h1>
         <p className="heros-sous">
-          {annulee
-            ? 'Cette commande a été retirée avant prise en charge.'
-            : ETAPES[indexCourant]?.explication}
+          {echec
+            ? 'Le colis n’a pas pu être remis. Votre compagnie vous recontactera pour la suite.'
+            : annulee
+              ? 'Cette commande ne sera pas livrée.'
+              : ETAPES[indexCourant]?.explication}
         </p>
+        {commande.motif_cloture && (
+          <p className="heros-sous">
+            <strong>Motif :</strong> {commande.motif_cloture}
+          </p>
+        )}
       </div>
 
       {erreur && (
@@ -338,7 +368,10 @@ export function EcranSuivi({
             const faite = !annulee && i < indexCourant;
             const courante = !annulee && i === indexCourant;
             return (
-              <li key={e.statut} className={faite ? 'faite' : courante ? 'courante' : ''}>
+              <li
+                key={e.statut}
+                className={`etape-ligne ${faite ? 'faite' : courante ? 'courante' : 'a-venir'}`}
+              >
                 <span className="etape-pastille">
                   {faite ? <IconeCheck className="icone-mini" /> : i + 1}
                 </span>
@@ -348,6 +381,8 @@ export function EcranSuivi({
           })}
         </ol>
       </section>
+
+      <BlocPaiement commandeId={commande.id} statut={commande.statut} />
 
       <section className="carte apparition">
         <h2>Détail</h2>
@@ -397,6 +432,20 @@ export function EcranSuivi({
           de bon de commande, après il fait office de reçu. Le réserver à
           « livrée » priverait le partenaire du justificatif au moment où il en
           a le plus besoin — quand il confie le colis. */}
+      {/* Le destinataire n'a pas de compte : ce lien est sa seule façon de
+          suivre le colis. Inutile une fois la course close — le reçu prend
+          le relais. */}
+      {!annulee && commande.statut !== 'livree' && (
+        <button
+          type="button"
+          className="principal bloc"
+          onClick={() => void envoyerSuivi()}
+          disabled={envoiSuivi}
+        >
+          {envoiSuivi ? 'Préparation du lien…' : 'Envoyer le suivi au destinataire'}
+        </button>
+      )}
+
       <button type="button" className="contour bloc" onClick={onRecu}>
         Voir le reçu
       </button>

@@ -36,9 +36,9 @@ Le barème précis n'est pas encore fixé — ne pas coder de valeurs en dur. Ta
 | 4 | Masquage du numéro (aucun numéro réel échangé) | ✅ chat texte ; voix WebRTC et repli PSTN non faits |
 | 5 | Dashboard compagnie : flotte temps réel, livreurs, stats | ✅ |
 
-Statuts de course : `en_attente → assignee → recuperee → en_route → livree`, plus `annulee` avant `en_route`. Les transitions invalides sont rejetées côté backend (`internal/models.TransitionValide`).
+Statuts de course : `en_attente → assignee → recuperee → en_route → livree`, plus deux clôtures sans livraison — `annulee` (jusqu'à `recuperee`) et `echec_livraison` (depuis `recuperee` ou `en_route`). Les transitions invalides sont rejetées côté backend (`internal/models.TransitionValide`), et **qui** peut demander laquelle est fixé par `TransitionPourRole` — voir « Cycle de vie d'une course ».
 
-Hors périmètre V1 (Phase 2+) : paiement intégré (mobile money), attribution automatique intelligente, notation, API publique.
+Hors périmètre V1 (Phase 2+) : attribution automatique intelligente, notation, API publique. Le **paiement mobile money** a été remonté en V1 (décision du 09/12 : pas de cash) — voir « Paiement mobile money » ; le modèle et la sécurité sont faits, aucun agrégateur n'est encore branché.
 
 ## Stack technique
 
@@ -52,7 +52,7 @@ Hors périmètre V1 (Phase 2+) : paiement intégré (mobile money), attribution 
 | App livreur (natif) | Expo / React Native | `app-livreur-mobile/` |
 | App client | React + Vite + Leaflet | `app-client/` |
 | App partenaire | React + Vite + Leaflet | `app-partenaire/` |
-| Hébergement | Cloud type Render, scalable horizontalement | — |
+| Hébergement | Render, par blueprint (API + Postgres + Key Value + 4 sites statiques, Francfort) — voir « Déploiement » | `render.yaml` |
 
 ## Démarrage local
 
@@ -69,6 +69,8 @@ cd app-partenaire && npm run dev  # :5177
 `CORS_ORIGINS` (dans `backend/.env`) doit lister les origines des fronts, sinon le navigateur bloque tout.
 
 `URL_PUBLIQUE` (dans `backend/.env`) préfixe les liens de reçu partagés par WhatsApp — voir « Lien de reçu partageable » plus bas. C'est l'API elle-même qui rend cette page, il n'y a pas de front séparé à viser.
+
+`URL_SUIVI` préfixe le lien de suivi en direct (`/suivi/:jeton`) : c'est l'adresse d'**app-client**, pas de l'API — voir « Suivi en direct par lien ».
 
 ### Points de contrôle
 
@@ -117,6 +119,7 @@ Le schéma vit dans `backend/migrations/*.sql`, appliqué par `go run ./cmd/migr
 | V2 — traçabilité | `evenements_course`, `traces_positions` |
 | V2 — preuve | `preuves_livraison` |
 | V2 — lien partagé | `liens_partages_recu` |
+| V1 — paiement | `paiements` |
 
 > **`clients` a été renommé `destinataires`** (migration `0006`), et le rôle
 > `client` est devenu `destinataire`. En V1 le mot était sans ambiguïté ;
@@ -171,6 +174,11 @@ Pièges de routage rencontrés, à ne pas réintroduire :
 - `app.Group("/commandes", …)` filtre par **préfixe de chaîne**, pas par
   segment : il capturait aussi `/commandes-entrantes`. Cette route vit
   désormais sous `/api/dashboard/`.
+- `app.Group("/api", AuthRequis)` pose son middleware sur **tout le préfixe**
+  `/api` : une route publique sous `/api/` déclarée *après* lui rend 401. Les
+  routes `/api/public/...` sont donc déclarées avant ce groupe dans `main.go`.
+  Un test Go qui monte la route seul ne le voit pas — `test-suivi-public-ui.mjs`
+  l'a attrapé.
 - `/commandes/carnet` doit être déclaré **avant** `/commandes/:id`, sinon
   « carnet » est capturé comme identifiant.
 
@@ -270,6 +278,108 @@ annonce les changements de statut de ses commandes.
   refusée (elle viderait la table) et retombe sur 90. Le journal et les preuves
   ne sont pas purgés. Le rejeu d'un trajet de plus de 90 jours n'a donc plus de
   points.
+
+## Cycle de vie d'une course
+
+`TransitionPourRole(role, de, vers)` est la seule table de droits ; tout
+handler qui change un statut la consulte.
+
+| Rôle | Peut demander |
+| --- | --- |
+| livreur | `recuperee`, `en_route`, `livree`, `echec_livraison` |
+| compagnie | `assignee` (dont réassignation), `annulee`, retour `en_attente` (retrait du livreur), `echec_livraison` |
+| partenaire / collaborateur | `annulee`, **seulement** depuis `en_attente` |
+
+Routes compagnie : `POST /api/courses/:id/annuler`, `/echec`,
+`/retirer-livreur` (corps `{motif}`), et `PATCH …/assigner` qui réassigne
+désormais une course `assignee`. Côté livreur, l'échec passe par le même
+`PATCH …/statut` que le reste, avec un `motif`.
+
+- **Motif obligatoire** (300 caractères au plus) pour annuler, retirer ou
+  déclarer un échec : la compagnie doit pouvoir répondre « pourquoi ? » à son
+  client. Il est stocké dans `courses.motif_cloture` et recopié au journal.
+- **La réassignation n'est possible qu'avant `recuperee`** : une fois le colis
+  en main, changer de livreur ne déplace pas le colis. Le livreur évincé est
+  **libéré** (`en_course → dispo`), sa session de masquage **expire**
+  aussitôt — sinon il continuerait à écrire au destinataire — et il reçoit un
+  push.
+- `livreur_retire` au journal porte l'identifiant de l'ancien livreur ;
+  `assignee` porte `remplace` en cas de réassignation. Le rejeu du trajet part
+  donc de la **dernière** assignation (`MAX(created_at)`), pas de la première.
+- **Pas de « retour expéditeur »** : `echec_livraison` est terminal. Si le
+  colis doit repartir, la compagnie crée une nouvelle course. Un statut de plus
+  supposerait un second trajet dont on ne sait encore rien.
+- Notifications : `course_echec` → partenaire (push), `course_retiree` →
+  livreur (push). Aucun SMS de plus pour le destinataire : le plafond de deux
+  tient.
+
+**Fuite antérieure trouvée en écrivant ces tests** : le reçu du partenaire
+exposait le nom du livreur via `auteur_nom` des évènements qu'il avait
+journalisés, et son identifiant via les `details`. `journalSansLivreur`
+(dans `recu.go`) retire l'un et réduit l'autre à une liste blanche (`motif`).
+`TestRecu_LeJournalDuPartenaireNIdentifiePasLeLivreur` le garde ; il échouait
+avant le correctif.
+
+Tests : 8 tests Go (`cycle_de_vie_test.go`) + `recu_journal_test.go` + deux
+tests de table dans `models`. Mutation vérifiée : retirer la libération du
+livreur à la réassignation fait tomber le test correspondant.
+
+## Paiement mobile money
+
+`internal/paiements` + `handlers/paiement.go`, table `paiements` (0018). Le
+commanditaire (partenaire, collaborateur, particulier) paie depuis l'écran de
+sa commande ; la compagnie lit l'état dans le reçu.
+
+| Route | Qui |
+| --- | --- |
+| `GET` / `POST /api/commandes/:id/paiement` | partenaire, collaborateur — lire, ouvrir la page de paiement |
+| `GET /api/courses/:id/paiement` | compagnie — lecture seule, sans l'adresse de la page |
+| `POST /api/public/paiements/notification` | l'agrégateur — publique, déclarée avant le groupe `/api` |
+
+**Règle centrale : une notification n'est jamais une preuve.** Sa signature
+est vérifiée (HMAC-SHA256 en temps constant, `SignatureHMACValide`), puis
+l'agrégateur est **consulté avec nos identifiants** ; seule cette réponse
+change l'état. Une notification forgée ne marque donc rien « payé », et une
+notification perdue est rattrapée par `RapprocherPeriodiquement` (toutes les
+`PAIEMENT_RAPPROCHEMENT_SECONDES`, verrou consultatif comme les purges).
+
+- **Aucun agrégateur n'est branché.** `PAIEMENT_AGREGATEUR` vide →
+  `NonConfigure`, qui refuse tout explicitement (503) ; le bloc de paiement
+  reste invisible côté partenaire. Une valeur inconnue **empêche le
+  démarrage**. Même doctrine que le PSTN et les SMS : jamais de simulation.
+- Pour en brancher un : implémenter `paiements.Agregateur` (`Initier`,
+  `ReferenceNotifiee`, `Consulter`) et l'ajouter à `choisirAgregateur`
+  dans `main.go`. **Le format de signature se lit dans la documentation de
+  marchand**, pas de mémoire — celle de CinetPay était injoignable au moment
+  d'écrire ce code.
+- **Montant figé sur la course** (`prix_final` sinon `prix_estime`), recopié
+  sur le paiement. Pas de prix → pas de paiement en ligne : inventer un montant
+  serait pire. Course annulée ou en échec → pas de paiement : facturer une
+  course non livrée est une décision de la compagnie.
+- **Une ligne par tentative**, une seule ouverte et une seule réussie par
+  course (index uniques partiels). Deux clics rendent la même page.
+- `anomalie` : encaissé mais pas comme prévu (montant, devise, double
+  paiement). Jamais « réglé » en silence — un humain tranche.
+- `expire` (après `PAIEMENT_EXPIRATION_MINUTES`) n'est **pas** définitif :
+  une confirmation tardive l'emporte, l'argent étant encaissé. Toutes les
+  autres issues sont figées par un trigger, comme le montant et la référence.
+- Référence `FYP` + 20 hex aléatoires, pas le numéro de course : elle circule
+  chez l'agrégateur, et un numéro séquentiel y trahirait le volume d'affaires.
+- Un paiement réussi s'inscrit au journal (`paiement_recu`, auteur nul : c'est
+  le système qui constate).
+- On ne stocke **pas** le corps des notifications : il porte souvent le
+  numéro du payeur en clair.
+
+**Décisions ouvertes** : quel agrégateur (CinetPay couvre Orange Money BF et
+Moov Money BF ; LigdiCash est burkinabè ; PayDunya aussi annoncé) ; **à qui
+va l'argent** — un compte marchand par compagnie (recommandé : Fiyen n'a pas
+à détenir les fonds de ses clients, ce qui relèverait d'un agrément BCEAO) ou
+un compte Fiyen reversé ; paiement par le **destinataire** à la remise
+(l'équivalent du paiement à la livraison), non fait.
+
+Tests : 9 tests d'intégration (`paiement_test.go`, agrégateur factice signant
+en HMAC) + 3 unitaires. Mutations vérifiées : retirer la comparaison des
+montants, ou le refus de signature, fait tomber le test correspondant.
 
 ## Reçu imprimable
 
@@ -375,6 +485,43 @@ test sur le cloisonnement entre compagnies — n'importe laquelle pouvait géné
 le lien d'une course qui n'était pas la sienne. Comblé par
 `TestLienPartage_UneAutreCompagnieNePeutPasEnGenererUn`.
 
+## Suivi en direct par lien (sans compte)
+
+`/suivi/:jeton` dans **app-client** — ce que reçoit le destinataire d'une
+commande partenaire, par WhatsApp. Il n'a pas l'application, souvent pas de
+compte, et ne peut pas toujours en créer un (numéro déjà connu, pas de
+vérification SMS) : avant ce lien, le suivi client était inutilisable dans le
+flux réel.
+
+- **Même jeton que le reçu** (`liens_partages_recu`) : même audience, même
+  portée. `POST …/lien-partage` renvoie désormais `url` (reçu) **et**
+  `url_suivi`. Les boutons « Partager par WhatsApp » envoient le suivi tant
+  que la course est en cours, le reçu après ; l'espace partenaire a en plus
+  « Envoyer le suivi au destinataire » sur l'écran de la commande.
+- Deux routes publiques : `GET /api/public/suivi/:jeton` (état) et
+  `GET /ws/public/suivi/:jeton` (positions). Le jeton est résolu **avant**
+  l'upgrade : un jeton inconnu rend un vrai 404, pas une socket muette.
+- **Plus étroit que le reçu** : ni nom du destinataire, ni adresse de retrait,
+  ni description, ni auteurs du journal (`EtapeSuivi` = type + heure). Un
+  message WhatsApp se transfère ; ne reste que ce qui sert à attendre son colis.
+- Position **toujours anonymisée**, et seulement pendant
+  `assignee`/`recuperee`/`en_route` : le relais (`relayerPositionCourse`) est
+  le même que pour le suivi authentifié, contrôle de fin de course compris. À
+  la livraison, le serveur ferme en 1000 et la page relit l'état.
+- La carte est la même composante que l'écran connecté (`CarteSuivi`, source
+  de socket injectée). Une position de plus de 2 min est dite ancienne plutôt
+  que présentée comme actuelle.
+- **Pas de messagerie** sur cette page : le canal masqué exige de savoir qui
+  parle, ce qu'un lien transférable ne garantit pas.
+- **Pas d'envoi automatique à la création** : il n'y a pas de passerelle SMS
+  (voir « Notifications push »). C'est la personne qui partage qui choisit le
+  contact, comme pour le reçu.
+
+Tests : 6 tests Go (`suivi_public_test.go` — dont relais anonyme réel par
+Redis, fermeture à la livraison, 404 avant upgrade),
+`test-suivi-public-ui.mjs` (22, Chrome, sans compte) et `test-partage-ui.mjs`
+mis à jour (17).
+
 ## Rejeu du trajet sur la carte
 
 `GET /api/courses/:id/trajet` (compagnie) et `GET /api/commandes/:id/trajet`
@@ -418,6 +565,7 @@ dépôt, laissé à `now()` côté serveur.
 - Chaque position porte son **horodatage de capture**, pas d'envoi. Une position rejouée après une coupure est diffusée mais **pas persistée** si elle est plus ancienne que celle en base — sinon un rattrapage tardif écraserait une position récente.
 - TTL de présence : `livreur:last_seen:{id}` expire après 30 s. `GET /api/livreurs/` renvoie `en_ligne`, la présence **réelle**, à distinguer du statut déclaré.
 - Le canal Redis transporte le `livreur_id` — la vue flotte en a besoin. Mais `/ws/courses/:id/position` **ré-encode la position sans cet identifiant** pour le destinataire et le partenaire : eux voient *où en est* le colis, jamais *qui* le porte. C'est le seul endroit où cette frontière se franchit, et `internal/handlers/tracking_test.go` la garde.
+- **Le suivi d'une course se ferme avec elle.** Le canal relayé est celui du *livreur* : il émet encore après la livraison. `/ws/courses/:id/position` n'ouvre donc que sur `assignee`/`recuperee`/`en_route`, et relit le statut toutes les 10 s pour couper le relais (`suiviOuvert`, `courseEncoreSuivie`, `suivi_test.go`). Sans ça, un destinataire suivait son ancien livreur jusque chez lui.
 
 ## Masquage du numéro
 
@@ -481,12 +629,34 @@ Gestes visuels qui font la direction :
 - **Halo moutarde** en radial dans les blocs sombres, et **balayage lumineux oblique** (`linear-gradient(115deg, …)`) sur les surfaces sombres et les boutons — c'est la « brillance » demandée.
 - **Aucun état ne repose sur la seule couleur** : trait sur l'onglet actif, halo + gras sur l'étape en cours, icône sur les bandeaux d'erreur, légende chiffrée sous la barre de répartition.
 - **Icônes en SVG inline**, ni emoji (rendu variable, ne prend pas la couleur du texte) ni librairie.
-- Cartes en tuiles **CARTO light_all**, désaturées — les routes colorées d'OSM concurrenceraient les marqueurs.
+- Cartes sur fond **gris clair désaturé** (Esri par défaut, `fondDeCarte.ts`) — les routes colorées d'OSM concurrenceraient les marqueurs.
+- Le **balayage lumineux des boutons passe sous le libellé** (`isolation: isolate` + `z-index: -1` sur `button::after`) : posé dessus, il ramenait le texte à ~2,7:1 au milieu du bouton. Ne pas retirer l'un sans l'autre.
 - Animations 160–520 ms, courbe `Expo.out`, entrée en cascade, neutralisées par `prefers-reduced-motion` sans perte d'information.
 
 Navigation basse à 3 onglets sur les deux apps mobiles : Suivi/Commandes/Profil côté client, Service/Courses/Profil côté livreur. **Pas d'onglet « Explorer » ni « Panier »** — voir l'avertissement en tête de fichier.
 
 > La maquette montre un encart livreur avec nom, plaque et **bouton d'appel**, ainsi que des données (ETA, gains du jour, ponctualité) qui n'existent pas dans le produit. Ne pas les reprendre : le bouton d'appel **contredirait la garantie de masquage**, et le reste demanderait des données fictives. Le contact passe par la messagerie masquée.
+
+## Déploiement
+
+`render.yaml` à la racine, mode d'emploi dans `HEBERGEMENT.md` §0. **Rien
+n'est encore déployé** : la création du compte et des secrets revient à Daren.
+
+- **Migrations au déploiement** : `preDeployCommand: ./bin/migrate`, réservé
+  aux offres payantes. Un échec annule le déploiement, l'ancienne version
+  continue. `cmd/migrate` retrouve `migrations/` à côté de son binaire si le
+  dossier courant ne le contient pas (`MIGRATIONS_DIR` sinon) : la doc Render
+  ne dit pas d'où tourne cette commande.
+- **Sonde Render sur `/health/live`** : Render redémarre une instance après
+  60 s d'échec — la brancher sur `/health` redémarrerait l'API à chaque panne
+  de Postgres.
+- `autoDeployTrigger: checksPass` : seul un commit dont la CI est verte part.
+- Base et Key Value fermées à l'extérieur ; Redis par le réseau privé
+  (`REDIS_ADDR` = `hostport`, sans mot de passe).
+- `CLE_TELEPHONE` est saisie à la main (`sync: false`) : Render ne génère que
+  du base64, l'API exige 64 caractères hexadécimaux.
+- Noms de service et adresses `*.onrender.com` sont écrits en dur dans le
+  blueprint : si Render ajoute un suffixe, corriger CORS, `URL_*` et `VITE_*`.
 
 ## Intégration continue
 
@@ -508,13 +678,25 @@ Deux réglages sans lesquels la CI serait décorative :
 `-race` est nécessaire : notifications, évènements et purge publient en
 goroutine, et une course y est invisible autrement.
 
+**Le workflow n'a été envoyé sur GitHub que le 10/12/2026** : le `.gitignore`
+racine (local, non suivi) excluait `.github`. Sa première exécution a trouvé
+une course réelle : les goroutines des sockets lisaient ou écrivaient encore
+sur la connexion après le retour du handler, alors que gofiber la recycle pour
+un autre client — sur le canal masqué, un message pouvait partir chez la
+mauvaise personne. Règle depuis : **toute goroutine qui touche une socket est
+attendue avant le retour** (`handlers/ws_fermeture.go`). Elle ne se reproduit
+pas sous Windows ; seule la CI Linux l'a vue.
+
 ## Sécurité (non négociable)
 
 - TLS sur tous les échanges
 - `telephone_hash`, jamais le numéro en clair, transmis au client ou stocké en clair
+- **Numéros de téléphone** (`internal/util/telephone.go`) : normalisés en `+226XXXXXXXX` avant tout calcul ; `telephone_hash` = `v2:` + HMAC-SHA256 avec une clé dérivée de `CLE_TELEPHONE` (un SHA-256 nu se renverse en secondes sur 10⁸ numéros). Le numéro du **destinataire et du livreur** est aussi stocké **chiffré** (AES-256-GCM, `telephone_chiffre`, migration 0016) pour le futur relais d'appel/SMS — **jamais renvoyé par l'API, jamais donné au livreur** (décision du 09/12/2026). Les hashes d'avant (sans préfixe) sont convertis par `cmd/rehash` et, à défaut, à la connexion (`migrerHashHerite`, à retirer quand plus aucune ligne n'en porte). `seed-demo.mjs` recalcule le même HMAC en Node.
 - JWT courte durée + contrôle d'accès par rôle
 - Respect OWASP Top 10 sur toutes les API
-- Rate limiting sur les endpoints publics (auth, tracking, masquage)
+- Rate limiting sur les endpoints publics (auth, tracking, masquage) — `middleware.Limite` : compteurs **dans Redis** (communs aux instances, un préfixe par limiteur), clé = entrée la plus à **droite** de `X-Forwarded-For` quand `PROXY_DE_CONFIANCE=1` (Render), sinon l'adresse de connexion. Sans ce réglage derrière un proxy, tous les clients partagent un seul compteur.
+- `JWT_SECRET` : l'API refuse de démarrer sous 32 caractères ou avec la valeur d'exemple. Algorithme épinglé sur HS256.
+- Un livreur ne peut pas annuler une course (`TransitionLivreurValide`) : il fait avancer, la compagnie tranche.
 
 ### Sessions
 
@@ -551,14 +733,30 @@ lancée avec `JWT_DUREE_MINUTES=1`.
 ## Contraintes réseau locales
 
 - Réseau mobile instable : mode dégradé côté app livreur — positions mises en cache localement (max 300) et rejouées à la reconnexion, reconnexion WebSocket en backoff exponentiel.
-- Économie de données : une position n'est pas renvoyée en dessous de **15 m** de déplacement, avec un envoi forcé toutes les 20 s pour maintenir la présence. Rafraîchissement des listes à 20 s, pas plus souvent.
+- Économie de données : une position n'est pas renvoyée en dessous d'un seuil de déplacement, avec un envoi forcé toutes les 20 s pour maintenir la présence. Rafraîchissement des listes à 20 s, pas plus souvent.
+- **GPS selon l'état du livreur** (app native `src/profilGps.ts`, PWA `TrackingLivreur.ajusterPrecision`) :
+
+  | | Disponible | En course |
+  | --- | --- | --- |
+  | Précision | équilibrée (réseau/wifi, ~100 m) | haute (GPS, ~10 m) |
+  | Capture (natif) | 10 s | 4 s |
+  | Seuil de déplacement | 50 m | 15 m |
+
+  En attente, la vue flotte n'a besoin que du quartier ; la puce GPS en
+  continu viderait la batterie d'un téléphone économique pour rien. Le seuil
+  suit la précision : en équilibrée, le bruit seul dépasse 15 m. **Contrainte**
+  gardée par `tests/profilGps.test.mjs` : en attente, un immobile doit être
+  retenu avant l'expiration de la présence (30 s) — à 15 s de capture, il ne
+  l'était qu'à 30 s et le livreur clignotait hors ligne. Le changement de
+  profil coupe puis relance la tâche : la documentation d'Expo ne dit pas ce
+  que fait un second démarrage sur une tâche active.
 
 ## Dette et points ouverts
 
-- **L'app Expo n'a jamais tourné sur un appareil.** Le bundle Android se construit et le manifeste natif est correct (permissions + `LocationTaskService` en `foregroundServiceType="location"`), mais le suivi en arrière-plan — sa seule raison d'être — n'est pas vérifié. Il faut un *development build* (`npx expo run:android`) ; ça ne marche pas dans Expo Go. À faire en priorité avant de s'appuyer dessus.
+- **L'app Expo n'a jamais tourné sur un appareil.** Le protocole d'essai est prêt : `app-livreur-mobile/ESSAI-TERRAIN.md` (8 essais, requêtes SQL de mesure, grille de résultats, réglages des gestionnaires de batterie Tecno/Itel/Infinix). Point à surveiller : le passage au profil « course » est déclenché par l'écran ; écran éteint, il peut attendre la prochaine ouverture de l'app (essai 4). Le bundle Android se construit et le manifeste natif est correct (permissions + `LocationTaskService` en `foregroundServiceType="location"`), mais le suivi en arrière-plan — sa seule raison d'être — n'est pas vérifié. Il faut un *development build* (`npx expo run:android`) ; ça ne marche pas dans Expo Go. À faire en priorité avant de s'appuyer dessus.
 - Depuis un téléphone, `localhost` ne désigne pas la machine de dev : renseigner l'IP LAN dans `EXPO_PUBLIC_API_URL` et l'ajouter à `CORS_ORIGINS`.
 - Jetons de design dupliqués dans 4 projets (voir ci-dessus).
-- **Les tuiles CARTO gratuites affichent un filigrane « API KEY REQUIRED »** (`basemaps.cartocdn.com`, utilisé par `CarteFlotte`, `CarteSuivi` et `CarteTrajet` — les 3 cartes du produit). Remarqué en vérifiant 5.7, pas introduit par ce point : CARTO semble avoir resserré l'usage anonyme de son offre gratuite. Les cartes restent fonctionnelles (marqueurs, tracé, zoom), seul le fond de carte porte le filigrane. À résoudre en obtenant une clé CARTO (ou en changeant de fournisseur de tuiles) avant un usage réel.
+- **Fond de carte sans contrat.** CARTO ne servant plus qu'un filigrane « API KEY REQUIRED », les cartes sont passées au gris clair **Esri sans clé**. Depuis J10, les 6 cartes passent par `fondDeCarte.ts` (recopié dans dashboard, app-client, app-partenaire), réglable au build par `VITE_TUILES_URL` / `_NOMS_URL` / `_TAILLE` / `_ATTRIBUTION`. Brancher une clé (piste : ArcGIS Location Platform, voir HEBERGEMENT.md §0) avant un usage réel ; elle sera publique dans le site, donc à restreindre par domaine.
 - **`dashboard/vite.config.ts` n'avait pas de port fixe**, contrairement aux trois autres apps (`app-livreur`, `app-client`, `app-partenaire`, toutes en `strictPort`). Un port 5173 déjà pris par un autre projet de la machine faisait glisser Vite sur le port suivant libre, en silence — parfois celui d'un projet sans rapport. Corrigé.
 - **La règle CSS `.icone` n'existe que dans `app-partenaire/`.** Les icônes du
   projet sont des tracés sans attribut de peinture : sans règle, le navigateur
@@ -576,5 +774,5 @@ lancée avec `JWT_DUREE_MINUTES=1`.
 ## Roadmap
 
 - **Phase 1 (MVP)** : voir le tableau du périmètre — les 5 priorités sont couvertes.
-- **Phase 2** : paiement mobile money, attribution automatique des courses, notation livreurs/clients, voix WebRTC sur le signaling existant, repli PSTN Africa's Talking.
+- **Phase 2** : attribution automatique des courses, notation livreurs/clients, voix WebRTC sur le signaling existant, repli PSTN Africa's Talking.
 - **Phase 3** : multi-compagnies avancé, analytics, API publique.

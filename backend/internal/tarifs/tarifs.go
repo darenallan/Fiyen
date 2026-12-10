@@ -166,6 +166,38 @@ func arrondirAuDessus(prix float64, pas int) int {
 	return int(math.Ceil(prix/float64(pas))) * pas
 }
 
+// PoidsMaxKg borne la saisie : au-delà, c'est une faute de frappe (un zéro de
+// trop), pas un colis. Cinq tonnes couvrent un camion de marché.
+const PoidsMaxKg = 5000
+
+// ValiderPoids refuse un poids absurde. Le message s'affiche tel quel.
+func ValiderPoids(kg float64) error {
+	if math.IsNaN(kg) || kg <= 0 {
+		return errors.New("le poids doit être supérieur à 0 kg")
+	}
+	if kg > PoidsMaxKg {
+		return fmt.Errorf("le poids ne peut pas dépasser %d kg", PoidsMaxKg)
+	}
+	return nil
+}
+
+// CentiKg ramène un poids au centième de kilo, la précision stockée en base
+// (NUMERIC(8,2)). Le prix se calcule sur cette valeur entière : 0,1 × 3 en
+// flottant ne fait pas 0,3, et une facture ne doit pas dépendre de ce détail.
+func CentiKg(kg float64) int64 {
+	return int64(math.Round(kg * 100))
+}
+
+// CalculerAuPoids rend poids × prix du kilo, arrondi au franc supérieur.
+//
+// Pas de forfait ni de minimum : c'est la règle telle que le client l'a
+// décrite (« Orange a 10 kg, le kilo fait tant »). Ajouter un minimum serait
+// inventer une condition commerciale qu'il n'a pas posée.
+func CalculerAuPoids(prixParKg int, poidsKg float64) int {
+	c := CentiKg(poidsKg) * int64(prixParKg)
+	return int((c + 99) / 100)
+}
+
 // Calculer rend le prix d'une course. `distanceM` est la distance estimée
 // (coefficient de détour déjà appliqué) ; nil si les épingles manquent.
 //

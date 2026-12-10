@@ -11,9 +11,11 @@ interface Indicateurs {
   creees: number;
   livrees: number;
   annulees: number;
+  echecs: number;
   en_cours: number;
   taux_reussite: number | null;
   taux_annulation: number | null;
+  taux_echec: number | null;
   delai_assignation: Delai;
   delai_prise_en_charge: Delai;
   delai_livraison: Delai;
@@ -179,10 +181,10 @@ export function Statistiques() {
             <div className="carte" style={{ marginBottom: 18 }}>
               <h2>L’essentiel</h2>
               <div className="grille-stats grille-indicateurs">
-                <Indicateur titre="Courses" valeur={String(i.creees)} sous={`${i.livrees} livrées · ${i.annulees} annulées · ${i.en_cours} en cours`} definition={d.creees}>
+                <Indicateur titre="Courses" valeur={String(i.creees)} sous={`${i.livrees} livrées · ${i.annulees} annulées · ${i.echecs} échecs · ${i.en_cours} en cours`} definition={d.creees}>
                   <Ecart actuel={i.creees} avant={p.creees} plusEstMieux format={String} />
                 </Indicateur>
-                <Indicateur titre="Taux de réussite" valeur={pourcent(i.taux_reussite)} sous={`annulation ${pourcent(i.taux_annulation)}`} definition={`${d.taux_reussite} Annulation : ${d.taux_annulation}`}>
+                <Indicateur titre="Taux de réussite" valeur={pourcent(i.taux_reussite)} sous={`annulation ${pourcent(i.taux_annulation)} · échec ${pourcent(i.taux_echec)}`} definition={`${d.taux_reussite} Annulation : ${d.taux_annulation} Échec : ${d.taux_echec}`}>
                   <Ecart actuel={i.taux_reussite} avant={p.taux_reussite} plusEstMieux format={pourcent} />
                 </Indicateur>
                 <Indicateur titre="Attente avant départ du colis" valeur={duree(i.delai_prise_en_charge.mediane_s)} sous={`médiane · moyenne ${duree(i.delai_prise_en_charge.moyenne_s)}`} definition={`${d.delai_prise_en_charge} ${d.mediane}`}>

@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useCommandesEntrantes } from '../api/CommandesEntrantesContext';
 import { Marque } from './Marque';
@@ -7,6 +8,19 @@ import './Layout.css';
 export function Layout() {
   const { logout } = useAuth();
   const { commandes } = useCommandesEntrantes();
+  const navRef = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+
+  // Sur téléphone, la navigation est une rangée qui défile : sans ça, la page
+  // courante (« Tarifs », par exemple) pouvait rester hors de l'écran. Sans
+  // effet sur ordinateur, où la colonne ne défile pas horizontalement.
+  useEffect(() => {
+    const nav = navRef.current;
+    const actif = nav?.querySelector<HTMLElement>('a.actif');
+    if (!nav || !actif || nav.scrollWidth <= nav.clientWidth) return;
+    const ecart = actif.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += ecart - (nav.clientWidth - actif.offsetWidth) / 2;
+  }, [pathname]);
 
   return (
     <div className="mise-en-page">
@@ -14,7 +28,7 @@ export function Layout() {
         <div className="marque-bloc">
           <Marque />
         </div>
-        <nav>
+        <nav ref={navRef}>
           <NavLink to="/" end className={({ isActive }) => (isActive ? 'actif' : '')}>
             Tableau de bord
           </NavLink>

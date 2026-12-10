@@ -42,6 +42,7 @@ var evenementsReglables = []struct {
 	{notifications.EvtCourseEnRoute, "Le livreur est en route"},
 	{notifications.EvtCourseLivree, "La livraison est effectuée"},
 	{notifications.EvtCourseAnnulee, "La commande est annulée"},
+	{notifications.EvtCourseEchec, "La livraison n'a pas pu avoir lieu"},
 }
 
 // ListerPreferencesNotification (partenaire ou collaborateur) — l'état complet.

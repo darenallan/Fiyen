@@ -17,7 +17,8 @@
  * envoie un corps JSON correctement encodé, quel que soit le système.
  */
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,34 @@ import { fileURLToPath } from 'node:url';
 const BACKEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const API = process.env.API ?? 'http://localhost:8090';
+
+/**
+ * Lit un réglage : l'environnement d'abord, backend/.env ensuite.
+ */
+function lireEnv(cle) {
+  if (process.env[cle]) return process.env[cle];
+  const brut = fs.readFileSync(path.join(BACKEND, '.env'), 'utf8');
+  const ligne = brut.split(/\r?\n/).find((l) => l.startsWith(cle + '='));
+  return ligne ? ligne.slice(cle.length + 1).trim() : '';
+}
+
+/**
+ * Le même hash que le backend (util.HashTelephone) : HMAC-SHA256 avec une clé
+ * dérivée de CLE_TELEPHONE, préfixé « v2: ». Le script insère des lignes en SQL
+ * et doit donc retomber exactement sur ce que l'API calcule — sinon la
+ * connexion d'un compte de démo ne le retrouverait pas.
+ */
+const CLE_HASH = (() => {
+  const maitre = lireEnv('CLE_TELEPHONE');
+  if (!/^[0-9a-fA-F]{64,}$/.test(maitre)) {
+    console.error('CLE_TELEPHONE absente ou invalide (backend/.env) : openssl rand -hex 32');
+    process.exit(1);
+  }
+  return createHmac('sha256', Buffer.from(maitre, 'hex')).update('fiyen/telephone/hash/v2').digest();
+})();
+const hashTelephone = (tel) => 'v2:' + createHmac('sha256', CLE_HASH).update(tel).digest('hex');
+// Hash d'avant J2 (SHA-256 nu) : seulement pour nettoyer une démo antérieure.
+const hashHerite = (tel) => createHash('sha256').update(tel).digest('hex');
 const MDP = 'motdepasse123';
 
 // Tous les numéros sont fictifs (plage +226 70 00 10 xx). Le reset cible
@@ -107,8 +136,10 @@ function psql(sql) {
  * TEL sont touchés : aucune donnée réelle n'est concernée.
  */
 function reinitialiser() {
-  const hash = (tel) => createHash('sha256').update(tel).digest('hex');
-  const hashes = Object.values(TEL).map((t) => `'${hash(t)}'`).join(',');
+  const hashes = Object.values(TEL)
+    .flatMap((t) => [hashTelephone(t), hashHerite(t)])
+    .map((h) => `'${h}'`)
+    .join(',');
 
   // Les courses d'abord, et leur journal avec elles (la suppression y est
   // permise). Sinon, supprimer un compte demanderait à la base de mettre à
@@ -181,7 +212,7 @@ function insererHistorique(compagnieId, idsLivreurs, partenaireId) {
   const alea = generateur(2026);
   const entre = (min, max) => min + alea() * (max - min);
   const choisir = (t) => t[Math.floor(alea() * t.length)];
-  const hash = (tel) => createHash('sha256').update(tel).digest('hex');
+  const hash = hashTelephone;
   const destinataire = (tel) => `(SELECT id FROM destinataires WHERE telephone_hash = '${hash(tel)}')`;
   const utilisateur = (tel) => `(SELECT id FROM utilisateurs WHERE telephone_hash = '${hash(tel)}')`;
   const lit = (s) => `'${String(s).replaceAll("'", "''")}'`;

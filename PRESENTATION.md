@@ -431,6 +431,36 @@ Mot de passe commun : **`motdepasse123`**. Tous les noms et numéros sont fictif
 > prochaine étape, c'est de le mettre en ligne et de le faire rouler avec une
 > compagnie pilote et deux ou trois de ses livreurs. »
 
+### Rendez-vous avec le client pilote (J10)
+
+**La démo se fait sur le jeu de démo, pas sur la version en ligne.** La base
+Render est celle du pilote : `seed-demo.mjs` n'y tourne jamais (HEBERGEMENT.md
+§0). Dérouler §4 puis §5 en local, comme d'habitude.
+
+À la place de la conclusion ci-dessus, si la version en ligne est déployée :
+
+1. Sur `https://fiyen-app.onrender.com`, **créer avec le client** le compte de
+   sa compagnie (« Créer un compte »), puis un de ses livreurs.
+2. Lui faire ouvrir l'app livreur web **sur son propre téléphone**, en 4G :
+   la demande de position GPS apparaît (impossible en local, faute de HTTPS).
+3. Créer une vraie course vers une adresse qu'il connaît et lui envoyer le
+   lien de suivi par WhatsApp.
+
+**Questions à lui poser** (elles bloquent la suite, voir CLAUDE.md) :
+
+| Sujet | Question |
+| --- | --- |
+| Paiement | Quel agrégateur utilisez-vous déjà, ou acceptez-vous (CinetPay, LigdiCash, PayDunya) ? Avez-vous un compte marchand à votre nom ? |
+| Paiement | Le destinataire doit-il pouvoir payer à la remise ? |
+| Reçu | Quels papiers ce reçu remplace-t-il chez vous ? |
+| Pilote | Quels 2 ou 3 livreurs, avec quels téléphones (marque, version d'Android) ? |
+| Abonnement | Combien de livreurs, et quel volume de courses par mois ? |
+
+**À ne pas promettre** : le paiement mobile money est conçu mais **aucun
+agrégateur n'est branché** ; l'app Android n'a **jamais tourné sur un
+téléphone** (essai terrain : `app-livreur-mobile/ESSAI-TERRAIN.md`) ; ni SMS,
+ni appel masqué, ni back-office admin Fiyen.
+
 ---
 
 ## 6. Où en est le projet — statut honnête

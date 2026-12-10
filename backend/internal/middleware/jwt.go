@@ -77,7 +77,7 @@ func AuthRequis(secret string) fiber.Handler {
 		claims := &Claims{}
 		token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
 			return []byte(secret), nil
-		})
+		}, optionsJeton...)
 		if err != nil || !token.Valid {
 			return fiber.NewError(fiber.StatusUnauthorized, "token invalide ou expiré")
 		}
@@ -87,6 +87,11 @@ func AuthRequis(secret string) fiber.Handler {
 		return c.Next()
 	}
 }
+
+// optionsJeton épingle l'algorithme : seul HS256 est émis, seul HS256 est
+// accepté. Sans cela, la sécurité tiendrait à ce que la bibliothèque refuse
+// d'elle-même un jeton signé autrement — une garantie qu'on ne contrôle pas.
+var optionsJeton = []jwt.ParserOption{jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()})}
 
 // AuthRequisWS vérifie le JWT pour une connexion WebSocket. Les navigateurs ne
 // pouvant pas fixer d'en-têtes personnalisés sur le handshake (contrainte PWA),
@@ -107,7 +112,7 @@ func AuthRequisWS(secret string) fiber.Handler {
 		claims := &Claims{}
 		token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
 			return []byte(secret), nil
-		})
+		}, optionsJeton...)
 		if err != nil || !token.Valid {
 			return fiber.NewError(fiber.StatusUnauthorized, "token invalide ou expiré")
 		}

@@ -150,3 +150,33 @@ func TestValider_RefuseLesIncoherences(t *testing.T) {
 		}
 	}
 }
+
+func TestCalculerAuPoids(t *testing.T) {
+	cas := []struct {
+		prixKg  int
+		kg      float64
+		attendu int
+	}{
+		{200, 10, 2000}, // l'exemple du client : 10 kg
+		{200, 10.5, 2100},
+		{150, 0.1 * 3, 45}, // 0,30000000000000004 en flottant : doit rester 45
+		{333, 1.01, 337},   // 336,33 → arrondi au franc supérieur
+		{1000, 0.01, 10},
+	}
+	for _, c := range cas {
+		if got := CalculerAuPoids(c.prixKg, c.kg); got != c.attendu {
+			t.Errorf("CalculerAuPoids(%d, %v) = %d, attendu %d", c.prixKg, c.kg, got, c.attendu)
+		}
+	}
+}
+
+func TestValiderPoids(t *testing.T) {
+	for _, kg := range []float64{0, -1, PoidsMaxKg + 1} {
+		if ValiderPoids(kg) == nil {
+			t.Errorf("poids %v accepté", kg)
+		}
+	}
+	if err := ValiderPoids(12.5); err != nil {
+		t.Errorf("12,5 kg refusé : %v", err)
+	}
+}

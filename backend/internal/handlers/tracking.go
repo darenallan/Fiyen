@@ -167,11 +167,20 @@ func (d *Deps) CoursePositionWS(conn *websocket.Conn) {
 
 	var compagnieID, destinataireID uuid.UUID
 	var livreurID, partenaireID *uuid.UUID
+	var statut models.StatutCourse
 	err = d.DB.QueryRow(ctx,
-		`SELECT compagnie_id, destinataire_id, livreur_id, partenaire_id FROM courses WHERE id = $1`,
+		`SELECT compagnie_id, destinataire_id, livreur_id, partenaire_id, statut FROM courses WHERE id = $1`,
 		courseID,
-	).Scan(&compagnieID, &destinataireID, &livreurID, &partenaireID)
+	).Scan(&compagnieID, &destinataireID, &livreurID, &partenaireID, &statut)
 	if err != nil {
+		return
+	}
+
+	// Le canal relayé est celui du *livreur*, pas de la course : il continue
+	// d'émettre après la livraison, pendant ses courses suivantes et jusque chez
+	// lui. Seule une course en cours ouvre donc le suivi — sans ce contrôle, un
+	// destinataire gardait la position de son livreur indéfiniment.
+	if !suiviOuvert(statut) {
 		return
 	}
 
@@ -202,19 +211,42 @@ func (d *Deps) CoursePositionWS(conn *websocket.Conn) {
 		return
 	}
 
-	subCtx, cancel := context.WithCancel(ctx)
+	d.relayerPositionCourse(conn, courseID, *livreurID, anonymiser)
+}
+
+// relayerPositionCourse relaie la position du livreur d'une course jusqu'à la
+// fermeture de la socket ou la fin de la course. Partagé par le suivi
+// authentifié et le suivi public par lien (`SuiviPublicWS`) : le contrôle de
+// fin de course et l'anonymisation ne doivent exister qu'en un seul endroit.
+func (d *Deps) relayerPositionCourse(conn *websocket.Conn, courseID, livreurID uuid.UUID, anonymiser bool) {
+	subCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	// Lecture attendue avant le retour : quand la course se termine, le relais
+	// s'arrête alors qu'elle est encore bloquée sur la socket (ws_fermeture.go).
+	defer surveillerFermeture(conn, cancel)()
+
+	// La course peut se terminer pendant que la socket est ouverte : le statut
+	// est relu à intervalle régulier, et le relais coupé dès qu'elle est livrée
+	// ou annulée. Au pire, quelques secondes de positions passent après la
+	// remise — le livreur est alors encore devant la porte.
 	go func() {
+		ticker := time.NewTicker(intervalleControleSuivi)
+		defer ticker.Stop()
 		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
-				cancel()
+			select {
+			case <-subCtx.Done():
 				return
+			case <-ticker.C:
+				if !d.courseEncoreSuivie(subCtx, courseID, livreurID) {
+					cancel()
+					return
+				}
 			}
 		}
 	}()
 
-	_ = tracking.SouscrirePositionCourse(subCtx, d.Redis, *livreurID, func(payload []byte) {
+	_ = tracking.SouscrirePositionCourse(subCtx, d.Redis, livreurID, func(payload []byte) {
 		sortie := payload
 		if anonymiser {
 			propre, ok := anonymiserPosition(payload)
@@ -227,6 +259,36 @@ func (d *Deps) CoursePositionWS(conn *websocket.Conn) {
 			cancel()
 		}
 	})
+}
+
+// intervalleControleSuivi borne le temps pendant lequel une course terminée
+// continue de recevoir des positions. Une variable et non une constante : les
+// tests la raccourcissent.
+var intervalleControleSuivi = 10 * time.Second
+
+// suiviOuvert dit si une course dans ce statut peut être suivie en direct.
+// Avant l'assignation il n'y a personne à suivre ; après la livraison ou
+// l'annulation, la position du livreur ne concerne plus le destinataire.
+func suiviOuvert(statut models.StatutCourse) bool {
+	switch statut {
+	case models.CourseAssignee, models.CourseRecuperee, models.CourseEnRoute:
+		return true
+	}
+	return false
+}
+
+// courseEncoreSuivie relit la course : toujours en cours, et toujours portée
+// par le même livreur. Une erreur de lecture coupe le suivi — dans le doute, on
+// cesse de diffuser une position plutôt que de continuer à l'aveugle.
+func (d *Deps) courseEncoreSuivie(ctx context.Context, courseID, livreurID uuid.UUID) bool {
+	var statut models.StatutCourse
+	var livreurActuel *uuid.UUID
+	if err := d.DB.QueryRow(ctx,
+		`SELECT statut, livreur_id FROM courses WHERE id = $1`, courseID,
+	).Scan(&statut, &livreurActuel); err != nil {
+		return false
+	}
+	return suiviOuvert(statut) && livreurActuel != nil && *livreurActuel == livreurID
 }
 
 // FlotteWS — la compagnie suit en direct la position de tous ses livreurs.
@@ -243,15 +305,9 @@ func (d *Deps) FlotteWS(conn *websocket.Conn) {
 	defer cancel()
 
 	// La compagnie n'envoie rien : cette lecture ne sert qu'à détecter la
-	// fermeture de l'onglet pour libérer l'abonnement Redis.
-	go func() {
-		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
-				cancel()
-				return
-			}
-		}
-	}()
+	// fermeture de l'onglet pour libérer l'abonnement Redis. Elle est attendue
+	// avant le retour (voir ws_fermeture.go).
+	defer surveillerFermeture(conn, cancel)()
 
 	_ = tracking.SouscrireFlotteCompagnie(subCtx, d.Redis, *claims.CompagnieID, func(payload []byte) {
 		if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {

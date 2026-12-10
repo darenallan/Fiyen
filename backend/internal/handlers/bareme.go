@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -209,8 +210,57 @@ type Estimation struct {
 	DistanceKm *float64 `json:"distance_km,omitempty"`
 	Mode       string   `json:"mode,omitempty"`
 	Raison     string   `json:"raison,omitempty"`
-	baremeID   *uuid.UUID
-	distanceM  *int
+	// Renseignés quand le partenaire est facturé au poids (mode « poids ») :
+	// le front affiche le détail « 10 kg × 200 F », pas seulement le total.
+	PrixParKg *int     `json:"prix_par_kg,omitempty"`
+	PoidsKg   *float64 `json:"poids_kg,omitempty"`
+	baremeID  *uuid.UUID
+	tarifID   *uuid.UUID
+	distanceM *int
+}
+
+// ModePoids : la course est facturée au kilo, d'après le tarif du partenaire.
+const ModePoids = "poids"
+
+const raisonPoidsManquant = "indiquez le poids du colis : votre compagnie vous facture au kilo"
+
+// estimerPourPartenaire choisit la règle qui s'applique à ce partenaire : son
+// tarif au poids s'il en a un, sinon le barème de la compagnie.
+//
+// C'est l'unique aiguillage, partagé par l'estimation et la création : si les
+// deux choisissaient chacun de leur côté, le prix annoncé et le prix figé
+// pourraient suivre deux règles différentes.
+func estimerPourPartenaire(ctx context.Context, db lecteur, compagnieID, partenaireID uuid.UUID,
+	latD, lonD, latA, lonA, poidsKg *float64) (Estimation, *VersionBareme, error) {
+
+	tarif, err := tarifAuPoidsEnVigueur(ctx, db, partenaireID)
+	if err != nil {
+		return Estimation{}, nil, err
+	}
+	if tarif != nil {
+		e := Estimation{Mode: ModePoids, Devise: tarif.Devise, PrixParKg: tarif.PrixParKg,
+			PoidsKg: poidsKg, tarifID: &tarif.ID}
+		// La distance n'entre pas dans le prix, mais elle reste utile au
+		// livreur et au dashboard : on la calcule quand les épingles sont là.
+		if latD != nil && lonD != nil && latA != nil && lonA != nil {
+			m := int(math.Round(tarifs.DistanceMetres(*latD, *lonD, *latA, *lonA)))
+			km := float64(m) / 1000
+			e.distanceM, e.DistanceKm = &m, &km
+		}
+		if poidsKg == nil {
+			e.Raison = raisonPoidsManquant
+			return e, nil, nil
+		}
+		prix := tarifs.CalculerAuPoids(*tarif.PrixParKg, *poidsKg)
+		e.Disponible, e.Prix = true, &prix
+		return e, nil, nil
+	}
+
+	bareme, err := baremeEnVigueur(ctx, db, compagnieID)
+	if err != nil {
+		return Estimation{}, nil, err
+	}
+	return estimer(bareme, latD, lonD, latA, lonA), bareme, nil
 }
 
 const raisonSansBareme = "votre compagnie n'a pas encore publié de barème : le prix est celui convenu avec elle"
@@ -268,9 +318,20 @@ func (d *Deps) EstimerCommande(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "coordonnées hors bornes")
 	}
 
-	v, err := baremeEnVigueur(c.Context(), d.DB, *claims.CompagnieID)
+	poids, err := lireCoordonnee(c, "poids_kg")
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "lecture du barème échouée")
+		return fiber.NewError(fiber.StatusBadRequest, "poids illisible")
 	}
-	return c.JSON(estimer(v, coords[0], coords[1], coords[2], coords[3]))
+	if poids != nil {
+		if err := tarifs.ValiderPoids(*poids); err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
+	}
+
+	e, _, err := estimerPourPartenaire(c.Context(), d.DB, *claims.CompagnieID, *claims.PartenaireID,
+		coords[0], coords[1], coords[2], coords[3], poids)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "lecture du tarif échouée")
+	}
+	return c.JSON(e)
 }
