@@ -5,7 +5,7 @@
 // sont jamais mis en cache — les positions en attente sont gérées côté app dans
 // localStorage, pas ici, car elles doivent survivre à une mise à jour du worker.
 
-const CACHE = 'toole-livreur-v1';
+const CACHE = 'toole-livreur-v2';
 const COQUILLE = ['/', '/index.html', '/manifest.webmanifest', '/icone-192.png', '/icone-512.png'];
 
 self.addEventListener('install', (event) => {
