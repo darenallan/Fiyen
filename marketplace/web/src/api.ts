@@ -1,0 +1,132 @@
+// Accès à l'API marketplace.
+//
+// VITE_API_URL vide : même origine (proxy Vite en développement, ou API qui
+// sert le site). Renseignée : l'APK, qui n'a pas d'origine commune avec
+// l'API — par exemple http://192.168.1.20:8091 le jour d'une démo sur Wi-Fi.
+export const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
+export function urlImage(chemin?: string | null): string | undefined {
+  return chemin ? BASE + chemin : undefined;
+}
+
+export class ErreurApi extends Error {
+  statut: number;
+  corps: Record<string, unknown>;
+  constructor(statut: number, message: string, corps: Record<string, unknown>) {
+    super(message);
+    this.statut = statut;
+    this.corps = corps;
+  }
+}
+
+const CLE_SESSION = 'toole-marche-admin';
+export const sessionAdmin = {
+  lire: () => sessionStorage.getItem(CLE_SESSION),
+  ecrire: (j: string) => sessionStorage.setItem(CLE_SESSION, j),
+  effacer: () => sessionStorage.removeItem(CLE_SESSION),
+};
+
+export async function appel<T>(
+  chemin: string,
+  options: { methode?: string; corps?: unknown; admin?: boolean; fichier?: File } = {},
+): Promise<T> {
+  const entetes: Record<string, string> = {};
+  let body: BodyInit | undefined;
+  if (options.fichier) {
+    const f = new FormData();
+    f.append('fichier', options.fichier);
+    body = f;
+  } else if (options.corps !== undefined) {
+    entetes['Content-Type'] = 'application/json';
+    body = JSON.stringify(options.corps);
+  }
+  if (options.admin) {
+    const j = sessionAdmin.lire();
+    if (j) entetes.Authorization = `Bearer ${j}`;
+  }
+  let rep: Response;
+  try {
+    rep = await fetch(BASE + chemin, { method: options.methode ?? 'GET', headers: entetes, body });
+  } catch {
+    throw new ErreurApi(0, 'Pas de connexion. Vérifiez votre réseau et réessayez.', {});
+  }
+  if (rep.status === 204) return undefined as T;
+  const corps = await rep.json().catch(() => ({}));
+  if (!rep.ok) {
+    if (rep.status === 401 && options.admin) sessionAdmin.effacer();
+    throw new ErreurApi(rep.status, (corps as { error?: string }).error ?? 'Erreur inattendue', corps);
+  }
+  return corps as T;
+}
+
+// ---------- Types ----------
+
+export interface Boutique {
+  id: string;
+  nom: string;
+  description: string;
+  logo?: string;
+  zone: string;
+  nb_articles: number;
+}
+
+export interface ArticleResume {
+  id: string;
+  boutique_id: string;
+  nom: string;
+  prix: number;
+  disponible: boolean;
+  vignette?: string;
+}
+
+export interface ArticleDetail {
+  id: string;
+  nom: string;
+  description: string;
+  prix: number;
+  disponible: boolean;
+  photos: string[];
+  boutique: { id: string; nom: string };
+}
+
+export interface Quartier {
+  id: string;
+  nom: string;
+}
+
+export interface Totaux {
+  boutique_id: string;
+  lignes: { article_id: string; nom: string; prix_unitaire: number; quantite: number; montant: number }[];
+  sous_total: number;
+  frais_livraison: number;
+  total: number;
+}
+
+export interface VueSuivi {
+  code: string;
+  statut: string;
+  boutique: string;
+  quartier?: string;
+  lignes: { nom: string; prix_unitaire: number; quantite: number }[];
+  sous_total: number;
+  frais_livraison: number;
+  total: number;
+  paiement: string;
+  numero_livraison?: string;
+  url_suivi_direct?: string;
+  cree_le: string;
+}
+
+// 12500 → « 12 500 FCFA » (espaces insécables : le montant ne se coupe pas).
+export function fcfa(n: number): string {
+  return n.toLocaleString('fr-FR').replace(/\s/g, ' ') + ' FCFA';
+}
+
+/* Adresse publique du site, pour les liens partagés. Dans l'APK, l'origine
+   vaut http://localhost : un lien bâti dessus ne mènerait nulle part chez la
+   personne qui le reçoit. VITE_URL_PUBLIQUE la fixe au build. */
+const URL_PUBLIQUE = (import.meta.env.VITE_URL_PUBLIQUE ?? '').replace(/\/$/, '');
+export function lienPublic(route: string): string {
+  const base = URL_PUBLIQUE || `${location.origin}${location.pathname.replace(/\/$/, '')}`;
+  return `${base}/#/${route.replace(/^\//, '')}`;
+}
