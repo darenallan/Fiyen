@@ -133,7 +133,10 @@ export function Accueil() {
   return (
     <>
       <header className="heros heros-marche">
-        <span className="eyebrow">Toolé · Marché</span>
+        <div className="marque">
+          <img src="./logo-toole.png" alt="Toolé" width="56" height="56" />
+          <span className="eyebrow">Toolé · Marché</span>
+        </div>
         <h1>Les boutiques du quartier, livrées chez vous.</h1>
         <p className="sous">Paiement à la livraison. Un livreur Toolé vous apporte votre commande.</p>
         <label className="recherche">

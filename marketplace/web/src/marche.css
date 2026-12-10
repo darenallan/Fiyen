@@ -769,3 +769,17 @@ ol.etapes {
   color: var(--tx-clair);
   font-weight: 600;
 }
+
+/* Logo Toolé (disque bleu) en tête de l'accueil. */
+.marque {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  margin-bottom: var(--e-3);
+}
+.marque img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(245, 239, 225, 0.25);
+}
