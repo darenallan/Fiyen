@@ -1,0 +1,22 @@
+# Filet de sécurité commun à tout le dépôt. Chaque projet garde son propre
+# .gitignore ; celui-ci rattrape ce qu'un nouveau dossier oublierait. Le dépôt
+# est public : un secret commité y est publié, même retiré ensuite.
+
+# Outils d'agents, locaux au poste
+.agents/
+.claude/
+.codex/
+.impeccable/
+
+# Dépendances et builds, quel que soit le projet
+node_modules/
+dist/
+
+# Secrets : seuls les modèles sont suivis
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Résidu du bac à sable de Codex sous Windows
+Microsoft/
