@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toolé — Démonstration</title>
+<link rel="icon" type="image/png" href="logo-toole.png">
+<style>
+  :root {
+    --vert: #16332A; --vert-2: #1E4235;
+    --creme: #F5EFE1; --creme-2: #EAE0C6; --carte: #FBF7EC;
+    --or: #E0A526; --or-texte: #8A6114;
+    --tx-vert: #F5EFE1; --tx-vert-muet: #A9BDB0;
+    --tx: #16332A; --tx-muet: #55605A;
+    --bleu: #15017e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--creme); color: var(--tx);
+    font: 16px/1.5 "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .page { max-width: 1040px; margin: 0 auto; padding: 28px 16px 64px; }
+
+  /* En-tête : le logo du client sur fond clair (son bleu jurerait sur le vert). */
+  .entete {
+    display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center;
+    background: #fff; border: 1px solid var(--creme-2); border-radius: 28px; padding: 24px 28px;
+  }
+  .entete img { width: 132px; height: 132px; display: block; }
+  .sur-titre {
+    font: 700 12px/1 "Space Mono", ui-monospace, monospace;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--or-texte);
+  }
+  h1 { font: 800 clamp(28px, 5vw, 42px)/1.05 "Baloo 2", system-ui, sans-serif; margin: 10px 0 8px; }
+  .entete p { margin: 0; color: var(--tx-muet); max-width: 62ch; }
+
+  h2.section {
+    font: 800 26px/1.1 "Baloo 2", system-ui, sans-serif; margin: 40px 0 6px;
+  }
+  .chapeau { margin: 0 0 18px; color: var(--tx-muet); max-width: 70ch; }
+
+  /* Le parcours : une étape = une application. */
+  .parcours { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .etape {
+    display: grid; grid-template-columns: 56px 1fr auto; gap: 18px; align-items: center;
+    background: var(--carte); border: 1px solid var(--creme-2); border-radius: 20px; padding: 18px 20px;
+  }
+  .num {
+    width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--vert); color: var(--or);
+    font: 800 24px/1 "Baloo 2", system-ui, sans-serif;
+  }
+  .role { font: 700 11px/1 "Space Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--or-texte); }
+  .etape h3 { font: 700 21px/1.15 "Baloo 2", system-ui, sans-serif; margin: 6px 0 4px; }
+  .etape p { margin: 0; color: var(--tx-muet); }
+  .acces { display: inline-block; margin-top: 8px; font: 13px/1.5 "Space Mono", ui-monospace, monospace; background: var(--creme); border-radius: 10px; padding: 6px 10px; color: var(--tx); }
+
+  .bouton {
+    display: inline-flex; justify-content: center; align-items: center; white-space: nowrap;
+    min-height: 48px; padding: 0 20px; border-radius: 14px; text-decoration: none;
+    font: 700 16px/1 "Baloo 2", system-ui, sans-serif;
+    background: var(--or) linear-gradient(115deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%);
+    color: var(--vert);
+  }
+  .bouton.discret { background: transparent; border: 2px solid var(--vert); }
+  .bouton:focus-visible { outline: 3px solid var(--vert); outline-offset: 3px; }
+
+  .grille { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .carte {
+    background: var(--carte); border: 1px solid var(--creme-2); border-radius: 20px;
+    padding: 20px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .carte h3 { font: 700 20px/1.15 "Baloo 2", system-ui, sans-serif; margin: 0; }
+  .carte p { margin: 0; color: var(--tx-muet); }
+  .carte .bouton { margin-top: auto; align-self: flex-start; }
+
+  /* Garanties : bloc vert, le geste signature de la charte. */
+  .garanties {
+    margin-top: 40px; position: relative; overflow: hidden;
+    background: var(--vert); color: var(--tx-vert); border-radius: 24px; padding: 28px;
+  }
+  .garanties::before {
+    content: ""; position: absolute; inset: -40% -10% auto auto; width: 55%; height: 140%;
+    background: radial-gradient(closest-side, rgba(224,165,38,.28), transparent); pointer-events: none;
+  }
+  .garanties h2 { font: 800 26px/1.1 "Baloo 2", system-ui, sans-serif; margin: 0 0 16px; position: relative; }
+  .garanties ul { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(2, 1fr); }
+  .garanties li { background: var(--vert-2); border-radius: 16px; padding: 16px; }
+  .garanties strong { display: block; color: var(--or); font: 700 18px/1.2 "Baloo 2", system-ui, sans-serif; margin-bottom: 4px; }
+  .garanties span { color: var(--tx-vert-muet); font-size: 15px; }
+
+  .note { margin-top: 28px; color: var(--tx-muet); font-size: 14px; }
+
+  @media (max-width: 640px) {
+    .entete { grid-template-columns: 1fr; text-align: center; justify-items: center; padding: 22px 18px; }
+    .entete img { width: 104px; height: 104px; }
+    .etape { grid-template-columns: 44px 1fr; }
+    .garanties ul { grid-template-columns: 1fr; }
+    .num { width: 44px; height: 44px; font-size: 20px; }
+    .etape .bouton { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="entete">
+    <img src="logo-toole.png" alt="Logo Toolé">
+    <div>
+      <div class="sur-titre">Démonstration · données de démonstration</div>
+      <h1>De la boutique à la porte du client</h1>
+      <p>Chaque écran ci-dessous est la vraie application Toolé, avec un serveur simulé embarqué : elle s’ouvre d’un clic, sans compte ni installation. Seul le fond de carte demande internet.</p>
+    </div>
+  </header>
+
+  <h2 class="section">Le parcours d’une commande</h2>
+  <p class="chapeau">Suivez une même livraison de bout en bout, en ouvrant les étapes dans l’ordre. Les identifiants sont déjà remplis sur chaque écran de connexion.</p>
+
+  <ol class="parcours">
+    <li class="etape">
+      <div class="num" aria-hidden="true">1</div>
+      <div>
+        <span class="role">Le client · Marché Toolé</span>
+        <h3>Il achète en ligne dans une boutique</h3>
+        <p>Catalogue de la boutique, panier, commande. Le prix de la livraison est annoncé avant de valider.</p>
+        <span class="acces">Photos prises en magasin, prix relevés sur les étiquettes</span>
+      </div>
+      <a class="bouton" href="Toole-marche-demo.html">Ouvrir le marché</a>
+    </li>
+
+    <li class="etape">
+      <div class="num" aria-hidden="true">2</div>
+      <div>
+        <span class="role">L’entreprise cliente</span>
+        <h3>Elle commande la livraison en 4 étapes</h3>
+        <p>Retrait, livraison, colis, récapitulatif. Carnet de destinataires, numéro court à dicter au téléphone, suivi en direct.</p>
+        <span class="acces">+22670001004 · motdepasse123</span>
+      </div>
+      <a class="bouton" href="Toole-partenaire-demo.html">Ouvrir l’espace entreprise</a>
+    </li>
+
+    <li class="etape">
+      <div class="num" aria-hidden="true">3</div>
+      <div>
+        <span class="role">La compagnie de livraison</span>
+        <h3>Elle voit sa flotte et assigne la course</h3>
+        <p>Tous les livreurs sur la carte en temps réel, les commandes qui arrivent, l’assignation en un clic, les statistiques et les reçus.</p>
+        <span class="acces">+22670001000 · motdepasse123</span>
+      </div>
+      <a class="bouton" href="Toole-dashboard-demo.html">Ouvrir le tableau de bord</a>
+    </li>
+
+    <li class="etape">
+      <div class="num" aria-hidden="true">4</div>
+      <div>
+        <span class="role">Le livreur · à ouvrir en format téléphone</span>
+        <h3>Il récupère, roule et remet le colis</h3>
+        <p>Sa position part en continu. À la remise : signature ou photo, nom de la personne qui reçoit. Il écrit au client sans jamais voir son numéro.</p>
+        <span class="acces">+22670001001 · motdepasse123</span>
+      </div>
+      <a class="bouton" href="Toole-livreur-demo.html">Ouvrir l’app livreur</a>
+    </li>
+
+    <li class="etape">
+      <div class="num" aria-hidden="true">5</div>
+      <div>
+        <span class="role">Le destinataire</span>
+        <h3>Il suit son colis jusqu’à sa porte</h3>
+        <p>Les étapes et le livreur sur la carte, en direct. Il peut lui écrire ; ni l’un ni l’autre ne voit le numéro de l’autre.</p>
+        <span class="acces">+22670001003 · motdepasse123</span>
+      </div>
+      <a class="bouton" href="Toole-destinataire-demo.html">Ouvrir le suivi</a>
+    </li>
+  </ol>
+
+  <h2 class="section">D’autres façons de commander</h2>
+  <div class="grille">
+    <section class="carte">
+      <span class="role">Particulier</span>
+      <h3>Demander un livreur sans compte</h3>
+      <p>Le particulier ouvre le lien de la compagnie (WhatsApp, affiche), crée un compte en trois champs et commande aussitôt.</p>
+      <a class="bouton discret" href="Toole-particulier-demo.html">Ouvrir</a>
+    </section>
+    <section class="carte">
+      <span class="role">Grossiste</span>
+      <h3>Facturation au kilo</h3>
+      <p>Le poids fait le prix. Le livreur pèse au retrait : si le colis est plus lourd que déclaré, le prix est recalculé et la facture montre les deux.</p>
+      <a class="bouton discret" href="Toole-facturation-kg-demo.html">Ouvrir</a>
+    </section>
+  </div>
+
+  <section class="garanties">
+    <h2>Ce qui protège tout le monde</h2>
+    <ul>
+      <li><strong>Aucun numéro échangé</strong><span>Livreur et client se parlent par une messagerie masquée. Le numéro est stocké chiffré, jamais affiché.</span></li>
+      <li><strong>Preuve de remise</strong><span>Signature ou photo, définitive : une fois déposée, personne ne peut la modifier.</span></li>
+      <li><strong>Tout est tracé</strong><span>Chaque étape, son heure et son auteur ; le trajet du livreur se rejoue sur la carte.</span></li>
+      <li><strong>Reçu à partager</strong><span>Un lien WhatsApp vers le reçu ou le suivi en direct, sans application à installer.</span></li>
+    </ul>
+  </section>
+
+  <p class="note">Recharger une page remet ses données à zéro. Les écrans sont indépendants : une action faite dans l’un n’apparaît pas dans les autres.</p>
+</main>
+</body>
+</html>
