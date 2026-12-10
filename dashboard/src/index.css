@@ -891,6 +891,18 @@ button.discret {
   box-shadow: 0 0 12px 1px var(--or-halo);
 }
 
+/* Fixe la taille et le trait des SVG pour éviter leur rendu en aplat noir. */
+.icone {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .nav-bas .icone {
   width: 22px;
   height: 22px;
