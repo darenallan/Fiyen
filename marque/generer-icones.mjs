@@ -38,6 +38,9 @@ function page({ taille, fond, disque = 1, brut = false }) {
     : '';
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 html, body { margin: 0; width: ${taille}px; height: ${taille}px; overflow: hidden; background: ${arriere}; }
+/* Sous ~500 px, Chrome sans interface met en page plus large que la fenêtre :
+   centrer sur le corps, pas sur la vue, sinon le disque sort du cadre. */
+body { position: relative; }
 </style></head><body>${image}</body></html>`;
 }
 
@@ -60,6 +63,8 @@ const ICONES = {
   // « maskable » : le navigateur peut rogner jusqu'au cercle central de 80 %.
   'icone-maskable-192.png': { taille: 192, fond: 'degrade', disque: 0.8 },
   'icone-maskable-512.png': { taille: 512, fond: 'degrade', disque: 0.8 },
+  // Logo seul, fond transparent : en-têtes de pages (démos, documents).
+  'logo-disque-320.png': { taille: 320, fond: 'transparent' },
 };
 
 fs.mkdirSync(sortie, { recursive: true });
