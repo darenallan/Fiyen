@@ -643,13 +643,23 @@ Navigation basse à 3 onglets sur les deux apps mobiles : Suivi/Commandes/Profil
 
 ### Icônes et marque
 
-**Une seule source** : `node marque/generer-icones.mjs` dessine le glyphe (T
-moutarde, accent rust = le « é », police Baloo 2) en HTML et le fait rendre par
-Chrome sans interface dans toutes les tailles, vers `marque/sortie/`. Les PNG
-sont ensuite **recopiés** dans `app-livreur-mobile/assets/` et dans le
-`public/` des quatre apps web — à refaire après toute retouche du dessin. Les
-icônes de modèle (A bleu d'Expo, éclair violet de Vite) ont toutes été retirées
-le 10/12/2026 ; n'en réintroduire aucune.
+**Source : le logo officiel du client**, `marque/logo-toole.jpeg` (disque bleu
+`#15017e` → `#2b00fd`, scooter, « Toolé » blanc et jaune). `node
+marque/generer-icones.mjs` le découpe en disque et le rend par Chrome sans
+interface dans toutes les tailles, vers `marque/sortie/` ; les coins des formats
+carrés reprennent le dégradé du logo. Les PNG sont ensuite **recopiés** dans
+`app-livreur-mobile/assets/` et dans le `public/` des quatre apps web — à
+refaire à chaque nouvelle version du logo. Les icônes de modèle (Expo, Vite)
+ont été retirées le 10/12/2026 ; n'en réintroduire aucune.
+
+- **Pas d'icône monochrome Android** (icônes à thème d'Android 13) : un logo
+  photographique ne se réduit pas proprement en silhouette ; le système
+  retombe sur l'icône normale.
+- **Le logo porte une faute** : « Express *livairson* by 2AS ». Elle est dans
+  l'image ; une version corrigée est à demander au graphiste.
+- **Le logo est bleu/jaune, l'interface vert forêt/moutarde** (maquette
+  client). La palette de l'interface n'a pas été changée : décision de marque
+  en attente. `theme-color` et couleurs des manifestes restent donc vertes.
 
 - Les manifestes PWA d'`app-client` et `app-partenaire` n'ont **pas** de
   service worker : un cache hors ligne servirait un suivi de livraison périmé.

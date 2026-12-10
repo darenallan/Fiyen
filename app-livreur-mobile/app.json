@@ -21,10 +21,9 @@
     "android": {
       "package": "bf.toole.livreur",
       "adaptiveIcon": {
-        "backgroundColor": "#F5EFE1",
+        "backgroundColor": "#15017e",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundImage": "./assets/android-icon-background.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
