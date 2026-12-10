@@ -5,6 +5,10 @@
 //	go run ./cmd/seed -photos DOSSIER -boutique "Nom"
 //	                                          importe chaque image du dossier
 //	                                          comme un article de cette boutique
+//	go run ./cmd/seed -catalogue FICHIER.json -photos DOSSIER
+//	                                          boutique et articles décrits en JSON,
+//	                                          quand les noms de fichiers ne disent
+//	                                          rien (photos WhatsApp)
 //
 // Import des photos : le nom du fichier donne le nom de l'article, et un
 // nombre à la fin donne le prix (« Pagne wax 7500.jpg »). Sans prix, l'article
@@ -15,6 +19,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -59,6 +64,7 @@ func main() {
 	demo := flag.Bool("demo", false, "créer une boutique de démonstration")
 	dossier := flag.String("photos", "", "dossier d'images à importer comme articles")
 	nomBoutique := flag.String("boutique", "", "boutique qui reçoit les articles importés (créée si absente)")
+	catalogue := flag.String("catalogue", "", "fichier JSON décrivant boutique et articles (photos lues dans -photos)")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -83,6 +89,13 @@ func main() {
 
 	if *demo {
 		boutiqueDemo(ctx, pool)
+	}
+	if *catalogue != "" {
+		if *dossier == "" {
+			log.Fatal("-photos requis avec -catalogue")
+		}
+		importerCatalogue(ctx, pool, *catalogue, *dossier)
+		return
 	}
 	if *dossier != "" {
 		if *nomBoutique == "" {
@@ -212,4 +225,96 @@ func importer(ctx context.Context, pool *pgxpool.Pool, dossier, nomBoutique stri
 		fmt.Printf(" — %d sans prix, créés indisponibles : saisir leur prix dans l'admin", sansPrix)
 	}
 	fmt.Println()
+}
+
+// Catalogue décrit en JSON, pour des photos dont le nom de fichier ne dit
+// rien. Un article déjà présent (même nom, même boutique) est laissé tel
+// quel : relancer l'import ne crée pas de doublons. Un prix absent ou nul
+// crée l'article indisponible, comme l'import par noms de fichiers.
+type catalogueJSON struct {
+	Boutique struct {
+		Nom         string   `json:"nom"`
+		Description string   `json:"description"`
+		Adresse     string   `json:"adresse"`
+		Repere      string   `json:"repere"`
+		Zone        string   `json:"zone"`
+		Latitude    *float64 `json:"latitude"`
+		Longitude   *float64 `json:"longitude"`
+	} `json:"boutique"`
+	Articles []struct {
+		Nom         string   `json:"nom"`
+		Prix        int      `json:"prix"`
+		Description string   `json:"description"`
+		Photos      []string `json:"photos"`
+	} `json:"articles"`
+}
+
+func importerCatalogue(ctx context.Context, pool *pgxpool.Pool, fichierJSON, dossier string) {
+	brut, err := os.ReadFile(fichierJSON)
+	if err != nil {
+		log.Fatal(err)
+	}
+	var c catalogueJSON
+	if err := json.Unmarshal(brut, &c); err != nil {
+		log.Fatalf("%s : %v", fichierJSON, err)
+	}
+	b := c.Boutique
+	if b.Nom == "" || b.Adresse == "" {
+		log.Fatal("boutique.nom et boutique.adresse sont requis")
+	}
+	lat, lon := 12.3686, -1.5275 // centre-ville, à défaut de point connu
+	if b.Latitude != nil && b.Longitude != nil {
+		lat, lon = *b.Latitude, *b.Longitude
+	}
+	id := boutiqueID(ctx, pool, b.Nom, b.Adresse, lat, lon, b.Zone, b.Description)
+	if b.Repere != "" {
+		if _, err := pool.Exec(ctx, `UPDATE boutiques SET repere = $2 WHERE id = $1 AND repere = ''`, id, b.Repere); err != nil {
+			log.Fatal(err)
+		}
+	}
+	uploads := os.Getenv("UPLOADS_DIR")
+	if uploads == "" {
+		uploads = "./uploads"
+	}
+	crees, deja := 0, 0
+	for _, a := range c.Articles {
+		if a.Nom == "" {
+			log.Fatal("article sans nom dans le catalogue")
+		}
+		if len(a.Photos) > 6 {
+			log.Fatalf("%s : 6 photos au plus", a.Nom)
+		}
+		var existe bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM articles WHERE boutique_id = $1 AND nom = $2)`,
+			id, a.Nom).Scan(&existe); err != nil {
+			log.Fatal(err)
+		}
+		if existe {
+			deja++
+			continue
+		}
+		var aid string
+		if err := pool.QueryRow(ctx, `INSERT INTO articles (boutique_id, nom, prix, description, disponible)
+			VALUES ($1,$2,$3,$4,$5) RETURNING id`, id, a.Nom, max(a.Prix, 1), a.Description, a.Prix > 0).Scan(&aid); err != nil {
+			log.Fatalf("%s : %v", a.Nom, err)
+		}
+		for i, p := range a.Photos {
+			// Le chemin vient du fichier JSON : on n'en garde que le nom, pour
+			// ne jamais lire hors du dossier indiqué.
+			donnees, err := os.ReadFile(filepath.Join(dossier, filepath.Base(p)))
+			if err != nil {
+				log.Fatalf("%s : %v", a.Nom, err)
+			}
+			fichier, err := images.Enregistrer(uploads, donnees)
+			if err != nil {
+				log.Fatalf("%s, photo %s : %v", a.Nom, p, err)
+			}
+			if _, err := pool.Exec(ctx, `INSERT INTO photos_articles (article_id, fichier, ordre) VALUES ($1,$2,$3)`,
+				aid, fichier, i); err != nil {
+				log.Fatal(err)
+			}
+		}
+		crees++
+	}
+	fmt.Printf("« %s » : %d articles créés, %d déjà présents\n", b.Nom, crees, deja)
 }
