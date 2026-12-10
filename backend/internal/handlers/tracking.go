@@ -222,14 +222,9 @@ func (d *Deps) relayerPositionCourse(conn *websocket.Conn, courseID, livreurID u
 	subCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	go func() {
-		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
-				cancel()
-				return
-			}
-		}
-	}()
+	// Lecture attendue avant le retour : quand la course se termine, le relais
+	// s'arrête alors qu'elle est encore bloquée sur la socket (ws_fermeture.go).
+	defer surveillerFermeture(conn, cancel)()
 
 	// La course peut se terminer pendant que la socket est ouverte : le statut
 	// est relu à intervalle régulier, et le relais coupé dès qu'elle est livrée
@@ -310,15 +305,9 @@ func (d *Deps) FlotteWS(conn *websocket.Conn) {
 	defer cancel()
 
 	// La compagnie n'envoie rien : cette lecture ne sert qu'à détecter la
-	// fermeture de l'onglet pour libérer l'abonnement Redis.
-	go func() {
-		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
-				cancel()
-				return
-			}
-		}
-	}()
+	// fermeture de l'onglet pour libérer l'abonnement Redis. Elle est attendue
+	// avant le retour (voir ws_fermeture.go).
+	defer surveillerFermeture(conn, cancel)()
 
 	_ = tracking.SouscrireFlotteCompagnie(subCtx, d.Redis, *claims.CompagnieID, func(payload []byte) {
 		if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {

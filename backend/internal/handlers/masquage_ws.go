@@ -67,15 +67,27 @@ func (d *Deps) MasquageWS(conn *websocket.Conn) {
 	subCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
+	// Deux écrivains (le relais ci-dessous et la fermeture plus bas) : toutes
+	// les écritures passent par ce verrou.
+	ecrivain := &ecrivainWS{conn: conn}
+
 	// Réception : diffuse à l'autre partie ce qui est publié sur le canal Redis.
 	// Chaque évènement porte son expéditeur, ce qui permet d'ignorer l'écho de
 	// ses propres messages côté client.
+	relais := make(chan struct{})
 	go func() {
+		defer close(relais)
 		_ = souscrireCanal(subCtx, d, session, func(payload []byte) {
-			if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {
+			if err := ecrivain.ecrire(websocket.TextMessage, payload); err != nil {
 				cancel()
 			}
 		})
+	}()
+	// Le relais doit être terminé avant le retour : la connexion est ensuite
+	// recyclée pour un autre utilisateur (voir ws_fermeture.go).
+	defer func() {
+		cancel()
+		<-relais
 	}()
 
 	for {
@@ -93,7 +105,7 @@ func (d *Deps) MasquageWS(conn *websocket.Conn) {
 		// terminer alors que la socket est encore ouverte.
 		frais, err := masquage.ResoudreSessionParID(ctx, d.DB, sessionID, claims.DestinataireID, claims.LivreurID)
 		if err != nil || !frais.Active {
-			_ = conn.WriteMessage(websocket.CloseMessage,
+			_ = ecrivain.ecrire(websocket.CloseMessage,
 				websocket.FormatCloseMessage(websocket.CloseNormalClosure, "canal fermé"))
 			return
 		}

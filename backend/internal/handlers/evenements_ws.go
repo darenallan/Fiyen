@@ -48,15 +48,9 @@ func (d *Deps) EvenementsPartenaireWS(conn *websocket.Conn) {
 	defer annuler()
 
 	// Le partenaire n'envoie rien : cette lecture ne sert qu'à détecter la
-	// fermeture de l'onglet pour libérer l'abonnement Redis.
-	go func() {
-		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
-				annuler()
-				return
-			}
-		}
-	}()
+	// fermeture de l'onglet pour libérer l'abonnement Redis. Elle est attendue
+	// avant le retour (voir ws_fermeture.go).
+	defer surveillerFermeture(conn, annuler)()
 
 	_ = evenements.Souscrire(subCtx, d.Redis, *claims.PartenaireID, func(payload []byte) {
 		if restreint {

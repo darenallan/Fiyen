@@ -678,6 +678,15 @@ Deux réglages sans lesquels la CI serait décorative :
 `-race` est nécessaire : notifications, évènements et purge publient en
 goroutine, et une course y est invisible autrement.
 
+**Le workflow n'a été envoyé sur GitHub que le 10/12/2026** : le `.gitignore`
+racine (local, non suivi) excluait `.github`. Sa première exécution a trouvé
+une course réelle : les goroutines des sockets lisaient ou écrivaient encore
+sur la connexion après le retour du handler, alors que gofiber la recycle pour
+un autre client — sur le canal masqué, un message pouvait partir chez la
+mauvaise personne. Règle depuis : **toute goroutine qui touche une socket est
+attendue avant le retour** (`handlers/ws_fermeture.go`). Elle ne se reproduit
+pas sous Windows ; seule la CI Linux l'a vue.
+
 ## Sécurité (non négociable)
 
 - TLS sur tous les échanges
