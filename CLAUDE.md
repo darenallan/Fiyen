@@ -641,6 +641,35 @@ Navigation basse à 3 onglets sur les deux apps mobiles : Suivi/Commandes/Profil
 
 > La maquette montre un encart livreur avec nom, plaque et **bouton d'appel**, ainsi que des données (ETA, gains du jour, ponctualité) qui n'existent pas dans le produit. Ne pas les reprendre : le bouton d'appel **contredirait la garantie de masquage**, et le reste demanderait des données fictives. Le contact passe par la messagerie masquée.
 
+### Icônes et marque
+
+**Une seule source** : `node marque/generer-icones.mjs` dessine le glyphe (T
+moutarde, accent rust = le « é », police Baloo 2) en HTML et le fait rendre par
+Chrome sans interface dans toutes les tailles, vers `marque/sortie/`. Les PNG
+sont ensuite **recopiés** dans `app-livreur-mobile/assets/` et dans le
+`public/` des quatre apps web — à refaire après toute retouche du dessin. Les
+icônes de modèle (A bleu d'Expo, éclair violet de Vite) ont toutes été retirées
+le 10/12/2026 ; n'en réintroduire aucune.
+
+- Les manifestes PWA d'`app-client` et `app-partenaire` n'ont **pas** de
+  service worker : un cache hors ligne servirait un suivi de livraison périmé.
+- Toucher aux icônes d'`app-livreur` impose d'incrémenter `CACHE` dans son
+  `sw.js`, sinon les livreurs installés gardent les anciennes.
+
+## Builds de l'app livreur (EAS)
+
+| Profil | API | HTTP en clair | Pour |
+| --- | --- | --- | --- |
+| `preview` | IP du poste sur le wifi | oui | essayer sur son téléphone |
+| `demo` | aucune (`EXPO_PUBLIC_DEMO=1`) | oui | démonstration hors ligne |
+| `pilote` | `https://toole-api.onrender.com` | **non** | les livreurs du client |
+
+`app.config.js` coupe `usesCleartextTraffic` quand `TOOLE_PRODUCTION=1`
+(posé par le profil `pilote`) : une build livrée ne parle qu'en HTTPS. Le
+profil `pilote` produit un **APK** (pas de Play Store au pilote) et incrémente
+le numéro de version tout seul. **Il ne sert à rien tant que l'API n'est pas
+déployée** à cette adresse.
+
 ## Déploiement
 
 `render.yaml` à la racine, mode d'emploi dans `HEBERGEMENT.md` §0. **Rien
