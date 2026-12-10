@@ -8,7 +8,7 @@ Plateforme B2B (SaaS) destinée aux **compagnies de livraison existantes** au Bu
 
 Ce projet est indépendant de mes autres projets (Sanhia, BarkaPay, etc.) — ne pas mélanger le code, les conventions ou l'infra.
 
-> **Nom : Toolé (anciennement Fiyen, renommé le 10/12/2026).** Toolé est la marque d'ensemble : **ce dépôt en est le volet livraison**, et une **marketplace Toolé** est construite à part, par une autre session, dans un projet séparé. Elle commande ses livraisons ici **comme un compte partenaire** (`POST /api/commandes`, `GET /api/commandes/estimation`), sans étendre ce schéma. L'app client devra un jour ouvrir la marketplace : ce sera un lien ou un écran qui consomme *son* API, pas des tables de catalogue ici.
+> **Nom : Toolé (anciennement Fiyen, renommé le 10/12/2026).** Toolé est la marque d'ensemble : **ce dépôt en est le volet livraison**, et la **marketplace Toolé** vit dans `marketplace/` (sa propre API Go sur :8091, son site et son APK sur :5178, sa propre base `marketplace` ; voir `marketplace/README.md`). Elle commande ses livraisons ici **comme un compte partenaire** (`POST /api/commandes`, `GET /api/commandes/estimation`), sans étendre ce schéma. L'app client y mène par le lien « Boutiques » de sa navigation (`VITE_MARCHE_URL`) : un lien, pas des tables de catalogue ici.
 >
 > Dans le code, l'identifiant est `toole` (sans accent : paquets, conteneurs, `bf.toole.livreur`). **Trois « fiyen » restent volontairement** : les libellés de dérivation `fiyen/telephone/...` (`util/telephone.go`, `seed-demo.mjs`) — les changer rendrait illisibles tous les hashes et numéros chiffrés existants — et le `slug` Expo `fiyen-livreur`, lié au projet EAS.
 
@@ -637,7 +637,7 @@ Gestes visuels qui font la direction :
 - Le **balayage lumineux des boutons passe sous le libellé** (`isolation: isolate` + `z-index: -1` sur `button::after`) : posé dessus, il ramenait le texte à ~2,7:1 au milieu du bouton. Ne pas retirer l'un sans l'autre.
 - Animations 160–520 ms, courbe `Expo.out`, entrée en cascade, neutralisées par `prefers-reduced-motion` sans perte d'information.
 
-Navigation basse à 3 onglets sur les deux apps mobiles : Suivi/Commandes/Profil côté client, Service/Courses/Profil côté livreur. **Pas d'onglet « Explorer » ni « Panier »** — voir l'avertissement en tête de fichier.
+Navigation basse à 3 onglets sur les deux apps mobiles : Suivi/Commandes/Profil côté client, Service/Courses/Profil côté livreur. **Pas d'onglet « Explorer » ni « Panier »** — voir l'avertissement en tête de fichier. Côté client, une 4ᵉ entrée « Boutiques » s'intercale : c'est un **lien** vers la marketplace (`marketplace/`), sans état actif, pas un écran de catalogue.
 
 > La maquette montre un encart livreur avec nom, plaque et **bouton d'appel**, ainsi que des données (ETA, gains du jour, ponctualité) qui n'existent pas dans le produit. Ne pas les reprendre : le bouton d'appel **contredirait la garantie de masquage**, et le reste demanderait des données fictives. Le contact passe par la messagerie masquée.
 

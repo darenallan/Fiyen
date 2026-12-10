@@ -25,6 +25,16 @@ export function IconeListe({ className = 'icone' }: Props) {
   );
 }
 
+export function IconeBoutique({ className = 'icone' }: Props) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9.5 5.5 4h13L20 9.5" />
+      <path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" />
+      <path d="M5.5 12v8h13v-8M10 20v-4.5h4V20" />
+    </svg>
+  );
+}
+
 export function IconeProfil({ className = 'icone' }: Props) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
