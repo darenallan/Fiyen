@@ -9,10 +9,10 @@ export const INVITATION_DEMO = { telephone: '+22670001011', code: '482915' };
 
 /**
  * Profil de démo : `particulier` construit la démo « Demander un livreur »
- * (Fiyen-particulier-demo.html), où l'on arrive par le lien de la compagnie
+ * (Toole-particulier-demo.html), où l'on arrive par le lien de la compagnie
  * sans compte. Sans profil, c'est la démo de l'entreprise cliente.
  */
 export const PROFIL_DEMO = MODE_DEMO ? (import.meta.env.VITE_DEMO_PROFIL ?? 'entreprise') : null;
 
 /** Hors démo, aucun code par défaut : seul le lien de la compagnie en donne un. */
-export const CODE_COMPAGNIE_DEMO = PROFIL_DEMO === 'particulier' ? 'fiyen-demo' : null;
+export const CODE_COMPAGNIE_DEMO = PROFIL_DEMO === 'particulier' ? 'toole-demo' : null;

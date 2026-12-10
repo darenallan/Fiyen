@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"fiyen-backend/internal/middleware"
+	"toole-backend/internal/middleware"
 )
 
 // Rejeu du trajet d'une course sur la carte.

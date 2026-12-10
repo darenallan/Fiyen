@@ -4,8 +4,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
 )
 
 // StatsDashboard (compagnie) — vue d'ensemble : courses par statut + flotte.

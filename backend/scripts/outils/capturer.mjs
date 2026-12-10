@@ -1,4 +1,4 @@
-// Capture une page d'une application Fiyen, connectée avec un compte de démo.
+// Capture une page d'une application Toolé, connectée avec un compte de démo.
 //
 //   node backend/scripts/outils/capturer.mjs <app> <téléphone> <chemin> <largeur> <fichier.png> [hauteur]
 //   ex. node backend/scripts/outils/capturer.mjs client +22670001003 / 375 suivi.png
@@ -16,10 +16,10 @@ import os from 'node:os';
 import path from 'node:path';
 
 const APPS = {
-  dashboard: { url: 'http://localhost:5173', cle: 'fiyen' },
-  partenaire: { url: 'http://localhost:5177', cle: 'fiyen_partenaire' },
-  livreur: { url: 'http://localhost:5175', cle: 'fiyen_livreur' },
-  client: { url: 'http://localhost:5176', cle: 'fiyen_client' },
+  dashboard: { url: 'http://localhost:5173', cle: 'toole' },
+  partenaire: { url: 'http://localhost:5177', cle: 'toole_partenaire' },
+  livreur: { url: 'http://localhost:5175', cle: 'toole_livreur' },
+  client: { url: 'http://localhost:5176', cle: 'toole_client' },
 };
 
 const [app, telephone, cheminBrut, largeurBrute, sortie, hauteurBrute] = process.argv.slice(2);
@@ -48,7 +48,7 @@ if (!cnx.ok) {
 }
 const session = await cnx.json();
 
-const PROFIL = path.join(os.tmpdir(), `fiyen-capture-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-capture-${Date.now()}`);
 const chrome = spawn(process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless=new', `--remote-debugging-port=${PORT_CDP}`, `--user-data-dir=${PROFIL}`,
   '--no-first-run', '--disable-gpu', '--hide-scrollbars', 'about:blank',

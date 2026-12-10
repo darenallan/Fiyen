@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/testdb"
 )
 
 // Le point de contrôle doit dire la vérité, y compris quand elle est mauvaise.

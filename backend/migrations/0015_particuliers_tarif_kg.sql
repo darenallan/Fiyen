@@ -15,7 +15,7 @@
 -- Lien public de la compagnie
 -- ============================================================
 --
--- `code_public` est ce qui figure dans le lien : lisible (« fiyen-demo »),
+-- `code_public` est ce qui figure dans le lien : lisible (« toole-demo »),
 -- parce qu'il s'imprime sur une affiche et se dicte au téléphone.
 ALTER TABLE compagnies
     ADD COLUMN code_public TEXT,

@@ -8,7 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"fiyen-backend/internal/masquage"
+	"toole-backend/internal/masquage"
 )
 
 // Ces tests portent sur la couche HTTP et sur le protocole du canal : ce que

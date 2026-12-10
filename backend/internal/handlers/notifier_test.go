@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"fiyen-backend/internal/notifications"
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/notifications"
+	"toole-backend/internal/testdb"
 )
 
 // L'envoi part dans une goroutine : l'assignation d'une course ne doit pas

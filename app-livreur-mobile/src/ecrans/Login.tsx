@@ -18,7 +18,7 @@ import { IDENTIFIANTS_DEMO, MODE_DEMO } from '../demo';
 /**
  * Réglage de l'adresse du serveur, replié par défaut : le livreur n'a pas à
  * s'en occuper, mais l'IP du PC de test change, et l'API passera en HTTPS.
- * L'adresse n'est enregistrée qu'une fois qu'un serveur Fiyen y a répondu.
+ * L'adresse n'est enregistrée qu'une fois qu'un serveur Toolé y a répondu.
  */
 function ReglageServeur() {
   const [ouvert, setOuvert] = useState(false);
@@ -38,7 +38,7 @@ function ReglageServeur() {
     const repond = await testerServeur(r.url);
     setTest(false);
     if (!repond) {
-      setMessage(`Aucun serveur Fiyen ne répond à ${r.url}. Vérifiez le Wi-Fi, l'adresse et le pare-feu du PC.`);
+      setMessage(`Aucun serveur Toolé ne répond à ${r.url}. Vérifiez le Wi-Fi, l'adresse et le pare-feu du PC.`);
       return;
     }
     await definirServeur(r.url);
@@ -122,7 +122,7 @@ export function Login({ onConnecte }: { onConnecte: () => void }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={[styles.contenu, { paddingTop: 32 }]}>
-        <Text style={styles.titre}>Fiyen Livreur</Text>
+        <Text style={styles.titre}>Toolé Livreur</Text>
         <Text style={[styles.attenue, { marginTop: 4, marginBottom: MODE_DEMO ? 14 : 24 }]}>
           Connectez-vous avec le numéro fourni par votre compagnie.
         </Text>

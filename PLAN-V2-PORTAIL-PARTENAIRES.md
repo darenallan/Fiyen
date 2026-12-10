@@ -116,7 +116,7 @@ Renommer `clients` → `destinataires` dans la foulée.
 
 #### Socle
 
-- Nouvelle interface `app-partenaire/` (React + Vite, charte Fiyen).
+- Nouvelle interface `app-partenaire/` (React + Vite, charte Toolé).
 - Écran de création de course : destinataire, point de retrait, note.
 - `POST /api/courses` ouvert au rôle partenaire, rattaché automatiquement à son
   `partenaire_id`.

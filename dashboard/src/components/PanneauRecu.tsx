@@ -222,7 +222,7 @@ export function PanneauRecu({ courseId, onFermer }: { courseId: string; onFermer
                   {paiement.reference_operateur && <> · réf. opérateur {paiement.reference_operateur}</>}
                 </p>
                 {paiement.motif && <p className="attenue">{paiement.motif}</p>}
-                <p className="attenue">Référence Fiyen : {paiement.reference}</p>
+                <p className="attenue">Référence Toolé : {paiement.reference}</p>
               </section>
             )}
 

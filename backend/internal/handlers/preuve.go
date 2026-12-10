@@ -12,8 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
 )
 
 // Preuve de livraison.

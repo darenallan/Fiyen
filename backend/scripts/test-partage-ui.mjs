@@ -96,7 +96,7 @@ console.log(`Commande ${cmd.json.numero} créée pour le test de partage.`);
 
 const CHROME =
   process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PROFIL = path.join(os.tmpdir(), `fiyen-partage-ui-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-partage-ui-${Date.now()}`);
 
 const chrome = spawn(CHROME, [
   '--headless=new',
@@ -246,9 +246,9 @@ try {
   const partenaire = await ouvrirOnglet();
   await partenaire.aller(PARTENAIRE);
   await partenaire.evaluer(
-    'localStorage.setItem("fiyen_partenaire_token", ' +
+    'localStorage.setItem("toole_partenaire_token", ' +
       JSON.stringify(jetonPartenaire) +
-      '); localStorage.setItem("fiyen_partenaire_refresh", ' +
+      '); localStorage.setItem("toole_partenaire_refresh", ' +
       JSON.stringify(cnxPartenaire.json.refresh_token ?? '') +
       ');'
   );
@@ -317,9 +317,9 @@ try {
   const dash = await ouvrirOnglet();
   await dash.aller(DASHBOARD);
   await dash.evaluer(
-    'localStorage.setItem("fiyen_token", ' +
+    'localStorage.setItem("toole_token", ' +
       JSON.stringify(jetonCompagnie) +
-      '); localStorage.setItem("fiyen_refresh", ' +
+      '); localStorage.setItem("toole_refresh", ' +
       JSON.stringify(insc.json.refresh_token ?? '') +
       ');'
   );

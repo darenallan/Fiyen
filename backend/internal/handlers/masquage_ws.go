@@ -9,8 +9,8 @@ import (
 	"github.com/gofiber/websocket/v2"
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/masquage"
-	"fiyen-backend/internal/middleware"
+	"toole-backend/internal/masquage"
+	"toole-backend/internal/middleware"
 )
 
 const tailleMaxMessage = 1000

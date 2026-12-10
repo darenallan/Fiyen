@@ -1,5 +1,5 @@
 /**
- * Mode démo du dashboard : un faux serveur Fiyen embarqué dans la page.
+ * Mode démo du dashboard : un faux serveur Toolé embarqué dans la page.
  *
  * Activé uniquement par VITE_DEMO=1 (`npm run build:demo`). Les données sont
  * celles du jeu de démo (`backend/scripts/seed-demo.mjs`), enregistrées une fois
@@ -276,7 +276,7 @@ for (const k of COURSES_KG) {
   etat.recus[id] = {
     numero: `FY-${etat.numero++}`,
     statut: k.statut,
-    compagnie_nom: 'Fiyen Démo',
+    compagnie_nom: 'Toolé Démo',
     partenaire_nom: 'Sahel Distribution',
     partenaire_type: 'entreprise',
     partenaire_repere: 'Kossodo, entrepôt n° 4, portail gris',
@@ -554,7 +554,7 @@ export async function repondreDemo<T>(path: string, options: RequestInit = {}): 
     etat.recus[c.id] = {
       numero: `FY-${etat.numero++}`,
       statut: 'en_attente',
-      compagnie_nom: 'Fiyen Démo',
+      compagnie_nom: 'Toolé Démo',
       destinataire_nom: destinataires[c.destinataire_id] ?? 'Awa Ouédraogo',
       adresse_depart: c.adresse_depart,
       adresse_arrivee: c.adresse_arrivee,
@@ -610,7 +610,7 @@ export async function repondreDemo<T>(path: string, options: RequestInit = {}): 
     return ok(decaler(t));
   }
   if ((m = chemin.match(/^\/api\/courses\/([^/]+)\/lien-partage$/)) && methode === 'POST') {
-    return ok({ url: 'https://suivi.fiyen.example/demo', expire_le: new Date(Date.now() + 86_400_000).toISOString() });
+    return ok({ url: 'https://suivi.toole.example/demo', expire_le: new Date(Date.now() + 86_400_000).toISOString() });
   }
 
   // ---- destinataires

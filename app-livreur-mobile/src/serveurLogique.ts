@@ -1,5 +1,5 @@
 /**
- * Adresse du serveur Fiyen — logique seule, testée sans téléphone
+ * Adresse du serveur Toolé — logique seule, testée sans téléphone
  * (`tests/serveur.test.mjs`).
  *
  * L'adresse est réglable depuis l'écran de connexion : en test, l'IP du PC

@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"fiyen-backend/internal/util"
+	"toole-backend/internal/util"
 )
 
 // hacherTelephone normalise et hache un numéro saisi. Un numéro mal formé

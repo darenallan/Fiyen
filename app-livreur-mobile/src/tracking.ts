@@ -13,13 +13,13 @@ import { profilNomme, profilPour, type ProfilGps, type StatutLivreurGps } from '
  * l'app en arrière-plan pour un évènement de position, et la tâche doit alors
  * déjà exister.
  */
-export const TACHE_POSITION = 'fiyen-suivi-position';
+export const TACHE_POSITION = 'toole-suivi-position';
 
-const CLE_FILE = 'fiyen_positions_en_attente';
-const CLE_DERNIER_ENVOI = 'fiyen_dernier_envoi';
-const CLE_DERNIERE_RETENUE = 'fiyen_derniere_position_retenue';
+const CLE_FILE = 'toole_positions_en_attente';
+const CLE_DERNIER_ENVOI = 'toole_dernier_envoi';
+const CLE_DERNIERE_RETENUE = 'toole_derniere_position_retenue';
 /** Profil GPS sous lequel la tâche tourne (voir profilGps.ts). */
-const CLE_PROFIL = 'fiyen_profil_gps';
+const CLE_PROFIL = 'toole_profil_gps';
 
 /**
  * En dessous du seuil de déplacement du profil (profilGps.ts), la position
@@ -241,7 +241,7 @@ async function lancerTache(profil: ProfilGps): Promise<void> {
     distanceInterval: 0,
     pausesUpdatesAutomatically: false,
     foregroundService: {
-      notificationTitle: 'Fiyen — service en cours',
+      notificationTitle: 'Toolé — service en cours',
       notificationBody: 'Votre position est transmise à votre compagnie.',
       // Vert forêt de la charte (le violet d'origine n'en faisait pas partie).
       notificationColor: '#16332A',

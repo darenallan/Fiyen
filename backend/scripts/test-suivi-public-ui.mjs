@@ -117,7 +117,7 @@ console.log(`Commande ${cmd.json.numero}, suivi : ${urlSuivi}`);
 // --- Navigateur --------------------------------------------------------
 
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PROFIL = path.join(os.tmpdir(), `fiyen-suivi-ui-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-suivi-ui-${Date.now()}`);
 const chrome = spawn(CHROME, [
   '--headless=new',
   `--remote-debugging-port=${PORT_CDP}`,
@@ -278,8 +278,8 @@ try {
   const partenaire = await ouvrirOnglet();
   await partenaire.aller(PARTENAIRE);
   await partenaire.evaluer(
-    `localStorage.setItem("fiyen_partenaire_token", ${JSON.stringify(jetonPartenaire)});` +
-      `localStorage.setItem("fiyen_partenaire_refresh", ${JSON.stringify(cnxPartenaire.json.refresh_token ?? '')});`
+    `localStorage.setItem("toole_partenaire_token", ${JSON.stringify(jetonPartenaire)});` +
+      `localStorage.setItem("toole_partenaire_refresh", ${JSON.stringify(cnxPartenaire.json.refresh_token ?? '')});`
   );
   await partenaire.aller(PARTENAIRE);
   const ouverte = await partenaire.evaluer(`

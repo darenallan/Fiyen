@@ -10,15 +10,15 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/tarifs"
-	"fiyen-backend/internal/util"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
+	"toole-backend/internal/tarifs"
+	"toole-backend/internal/util"
 )
 
 // FormaterNumero rend le numéro affichable, celui qu'on dicte au téléphone.
 // Le préfixe est constant : il n'identifie pas la compagnie, il signale
-// seulement qu'il s'agit d'une course Fiyen.
+// seulement qu'il s'agit d'une course Toolé.
 func FormaterNumero(numero int) string {
 	return fmt.Sprintf("FY-%d", numero)
 }

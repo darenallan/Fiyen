@@ -64,7 +64,7 @@ const cnx = await appel('POST', '/api/auth/login', { corps: { telephone: telPart
 // --- Navigateur --------------------------------------------------------------
 
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PROFIL = path.join(os.tmpdir(), `fiyen-commande-ui-${Date.now()}`);
+const PROFIL = path.join(os.tmpdir(), `toole-commande-ui-${Date.now()}`);
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT_CDP}`, `--user-data-dir=${PROFIL}`, '--no-first-run', '--disable-gpu', 'about:blank']);
 console.log(`  (chrome pid ${chrome.pid})`);
 
@@ -129,7 +129,7 @@ try {
   async function ouvrirCommande() {
     await envoyer('Page.navigate', { url: PARTENAIRE }, sid);
     await pause(2500);
-    await evaluer(`localStorage.removeItem('fiyen_partenaire_brouillon'); localStorage.setItem('fiyen_partenaire_token', ${JSON.stringify(cnx.json.token)}); localStorage.setItem('fiyen_partenaire_refresh', ${JSON.stringify(cnx.json.refresh_token ?? '')}); true`);
+    await evaluer(`localStorage.removeItem('toole_partenaire_brouillon'); localStorage.setItem('toole_partenaire_token', ${JSON.stringify(cnx.json.token)}); localStorage.setItem('toole_partenaire_refresh', ${JSON.stringify(cnx.json.refresh_token ?? '')}); true`);
     await envoyer('Page.navigate', { url: PARTENAIRE }, sid);
     await pause(2500);
     return cliquer('Commander une livraison');

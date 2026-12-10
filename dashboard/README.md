@@ -63,7 +63,7 @@ sans SSR ni server actions.
 
 ## Identité visuelle
 
-Charte Fiyen Delivery — noir mat, or cuivré, kraft. Les jetons (couleurs,
+Charte Toolé Delivery — noir mat, or cuivré, kraft. Les jetons (couleurs,
 typographie, élévation) sont définis dans `src/index.css` et **identiques** à ceux
 de `app-client` et `app-livreur`. Ils sont recopiés plutôt que partagés via un
 paquet, les projets Vite étant indépendants : toute évolution de la charte doit

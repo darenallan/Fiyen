@@ -117,7 +117,7 @@ async function appel(methode, chemin, corps, token) {
 let executableSQL = null;
 function psql(sql) {
   if (!executableSQL) {
-    executableSQL = path.join(os.tmpdir(), `fiyen-sql${process.platform === 'win32' ? '.exe' : ''}`);
+    executableSQL = path.join(os.tmpdir(), `toole-sql${process.platform === 'win32' ? '.exe' : ''}`);
     execFileSync('go', ['build', '-o', executableSQL, './cmd/sql'], { cwd: BACKEND, stdio: 'pipe', timeout: 180000 });
   }
   return execFileSync(executableSQL, [], {
@@ -325,12 +325,12 @@ async function main() {
 
   console.log('== Compagnie ==');
   const compagnie = await appel('POST', '/api/auth/register-compagnie', {
-    nom_compagnie: 'Fiyen Démo',
+    nom_compagnie: 'Toolé Démo',
     telephone: TEL.compagnie,
     mot_de_passe: MDP,
   });
   const tc = compagnie.token;
-  console.log('  Fiyen Démo');
+  console.log('  Toolé Démo');
 
   console.log('== Barème de livraison (exemple de démo) ==');
   // Publié avant les commandes pour qu'elles portent un prix. Ce sont les
@@ -519,7 +519,7 @@ async function main() {
 Mot de passe pour tous les comptes : ${MDP}
 
   Dashboard compagnie   http://localhost:5173
-    ${TEL.compagnie}   Fiyen Démo
+    ${TEL.compagnie}   Toolé Démo
 
   App partenaire        http://localhost:5177
     ${TEL.partenaire}   Pharmacie du Progrès (compte principal)

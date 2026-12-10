@@ -33,7 +33,7 @@ et un barème tarifaire, puis affiche les identifiants de connexion. Mot de pass
 
 | Rôle | Téléphone | Interface |
 | --- | --- | --- |
-| Compagnie « Fiyen Démo » | `+22670001000` | dashboard (`:5173`) |
+| Compagnie « Toolé Démo » | `+22670001000` | dashboard (`:5173`) |
 | Livreur Salif Traoré (a une course) | `+22670001001` | app livreur (`:5175`) ou mobile |
 | Livreur Aminata Zongo | `+22670001002` | app livreur (`:5175`) ou mobile |
 | Client Awa Ouédraogo | `+22670001003` | app client (`:5176`) |

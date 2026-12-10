@@ -127,7 +127,7 @@ export function Statistiques() {
   async function exporter() {
     setExportEnCours(true);
     try {
-      await telechargerFichier(`/api/dashboard/statistiques/export?mois=${mois}`, `fiyen-courses-${mois}.csv`);
+      await telechargerFichier(`/api/dashboard/statistiques/export?mois=${mois}`, `toole-courses-${mois}.csv`);
     } catch (err) {
       setErreur(err instanceof ApiError ? err.message : 'Export impossible');
     } finally {

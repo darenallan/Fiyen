@@ -19,8 +19,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"fiyen-backend/internal/config"
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/config"
+	"toole-backend/internal/testdb"
 )
 
 // Le lien de suivi quitte les applications de confiance et peut être

@@ -25,12 +25,12 @@ jobs:
       postgres:
         image: postgis/postgis:16-3.4
         env:
-          POSTGRES_USER: fiyen
-          POSTGRES_PASSWORD: fiyen_ci_password
-          POSTGRES_DB: fiyen
+          POSTGRES_USER: toole
+          POSTGRES_PASSWORD: toole_ci_password
+          POSTGRES_DB: toole
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U fiyen -d fiyen"
+          --health-cmd "pg_isready -U toole -d toole"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -45,7 +45,7 @@ jobs:
           --health-retries 20
 
     env:
-      DATABASE_URL: postgres://fiyen:fiyen_ci_password@localhost:5432/fiyen?sslmode=disable
+      DATABASE_URL: postgres://toole:toole_ci_password@localhost:5432/toole?sslmode=disable
       REDIS_ADDR: localhost:6379
       JWT_SECRET: secret-de-ci-sans-valeur-en-production
 
@@ -53,7 +53,7 @@ jobs:
       # d'intégration s'ignorent quand la base est absente et la CI passe au
       # vert sans avoir rien vérifié — c'est arrivé en local, et ça n'aurait pas
       # été visible ici.
-      FIYEN_TESTS_INTEGRATION: '1'
+      TOOLE_TESTS_INTEGRATION: '1'
 
     steps:
       - uses: actions/checkout@v4

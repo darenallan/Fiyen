@@ -1,5 +1,5 @@
 /**
- * Mode démo : un faux serveur Fiyen embarqué dans l'app.
+ * Mode démo : un faux serveur Toolé embarqué dans l'app.
  *
  * Activé uniquement par EXPO_PUBLIC_DEMO=1 (profil EAS « demo »). Il sert à
  * envoyer l'APK à un prospect qui n'a ni serveur ni compte : tout tourne dans

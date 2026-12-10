@@ -1,4 +1,4 @@
-# Fiyen — dossier de présentation client
+# Toolé — dossier de présentation client
 
 > À lire avant la démo. Tout ce qui est marqué **✅ testé en local** a été
 > exécuté sur cette machine le 21/10/2026, et **le script de la section 5 a
@@ -15,7 +15,7 @@
 
 1. Les compagnies de livraison de Ouagadougou coordonnent encore leurs livreurs
    au téléphone, sans savoir où ils sont ni garder de trace exploitable.
-2. Fiyen leur donne, sans qu'elles aient à développer quoi que ce soit, un
+2. Toolé leur donne, sans qu'elles aient à développer quoi que ce soit, un
    tableau de bord qui voit toute la flotte en direct, une application pour
    leurs livreurs, et un portail où leurs entreprises clientes commandent
    elles-mêmes.
@@ -56,7 +56,7 @@ travail de la compagnie.
 Le barème n'est **pas fixé** : il se décide avec les premières compagnies
 pilotes.
 
-### Pourquoi Fiyen gagne
+### Pourquoi Toolé gagne
 
 Huit arguments, chacun **montré** pendant la démo (étape du §5) et appuyé par
 des tests. La phrase « à dire » est écrite pour un patron de compagnie de
@@ -76,7 +76,7 @@ Ouagadougou : courte, concrète, sans jargon.
 **Comparaison honnête avec « WhatsApp + cahier »**, l'outil actuel de la
 plupart des compagnies :
 
-| | WhatsApp + cahier | Fiyen |
+| | WhatsApp + cahier | Toolé |
 | --- | --- | --- |
 | Prendre une commande | Appel ou message, recopié à la main | Le client commande seul ; numéro court |
 | Savoir où est le livreur | L'appeler | La carte, en direct |
@@ -88,7 +88,7 @@ plupart des compagnies :
 
 **Ce qu'il ne faut pas revendiquer** : la voix masquée, les SMS, le paiement
 mobile money, l'attribution automatique, la facturation mensuelle et l'app
-Android sur téléphone ne sont **pas** faits (voir §6). Ne comparer Fiyen à
+Android sur téléphone ne sont **pas** faits (voir §6). Ne comparer Toolé à
 aucun concurrent nommé : ce n'est pas une marketplace, c'est l'outil de la
 compagnie, qui garde ses clients et sa marque.
 
@@ -109,7 +109,7 @@ Cinq interfaces, toutes en français, un seul serveur.
 ### Dashboard compagnie — ✅ testé en local
 
 - **Accueil** : compteurs de courses par statut (en attente, en cours, livrées,
-  annulées), barre de répartition, état de la flotte, abonnement Fiyen.
+  annulées), barre de répartition, état de la flotte, abonnement Toolé.
 - **Statistiques** *(nouveau)* : délai d'attente avant départ du colis, durée
   du trajet, délai total (médianes et moyennes, depuis le journal horodaté),
   taux de réussite et d'annulation, activité par livreur et par client,
@@ -270,7 +270,7 @@ node backend/scripts/simuler-flotte.mjs
 6. **Attendre une minute** avant de se connecter : le seed et le simulateur
    consomment presque tout le quota de 10 connexions par minute. Se connecter
    tout de suite peut afficher « trop de requêtes ».
-7. **Fermer tous les anciens onglets Fiyen**, puis ouvrir **4 onglets** dans
+7. **Fermer tous les anciens onglets Toolé**, puis ouvrir **4 onglets** dans
    une fenêtre propre et se connecter à l'avance sur chacun — voir comptes
    ci-dessous. Le `--reset` supprime les comptes de démo, donc toutes les
    sessions ouvertes avant : un ancien onglet resté ouvert se déconnecte et
@@ -285,7 +285,7 @@ Mot de passe commun : **`motdepasse123`**. Tous les noms et numéros sont fictif
 
 | Rôle | Téléphone | Situation au départ |
 | --- | --- | --- |
-| Compagnie « Fiyen Démo » | `+22670001000` | ~120 courses sur deux mois (historique **généré pour la démo**), barème par zones publié, 2 en attente, 2 en cours |
+| Compagnie « Toolé Démo » | `+22670001000` | ~120 courses sur deux mois (historique **généré pour la démo**), barème par zones publié, 2 en attente, 2 en cours |
 | Partenaire « Pharmacie du Progrès » | `+22670001004` | historique de commandes |
 | Collaboratrice Mariam Kaboré (pharmacie) | `+22670001005` | a passé des commandes |
 | Livreur Salif Traoré | `+22670001001` | une course assignée (Gounghin → Cité An III) |
@@ -439,7 +439,7 @@ Render est celle du pilote : `seed-demo.mjs` n'y tourne jamais (HEBERGEMENT.md
 
 À la place de la conclusion ci-dessus, si la version en ligne est déployée :
 
-1. Sur `https://fiyen-app.onrender.com`, **créer avec le client** le compte de
+1. Sur `https://toole-app.onrender.com`, **créer avec le client** le compte de
    sa compagnie (« Créer un compte »), puis un de ses livreurs.
 2. Lui faire ouvrir l'app livreur web **sur son propre téléphone**, en 4G :
    la demande de position GPS apparaît (impossible en local, faute de HTTPS).
@@ -459,7 +459,7 @@ Render est celle du pilote : `seed-demo.mjs` n'y tourne jamais (HEBERGEMENT.md
 **À ne pas promettre** : le paiement mobile money est conçu mais **aucun
 agrégateur n'est branché** ; l'app Android n'a **jamais tourné sur un
 téléphone** (essai terrain : `app-livreur-mobile/ESSAI-TERRAIN.md`) ; ni SMS,
-ni appel masqué, ni back-office admin Fiyen.
+ni appel masqué, ni back-office admin Toolé.
 
 ---
 
@@ -498,7 +498,7 @@ Rien n'est encore **testé en réel** (production, terrain, vrais téléphones).
 | 🟡 Notifications push au livreur | Le serveur envoie (vérifié contre le vrai service Expo) ; l'app Android s'enregistre (testé en simulation, 9 tests) ; **jamais reçu sur un téléphone**, demande un compte Expo |
 | 🟡 Appel vocal masqué | La signalisation est en place ; il manque la voix côté écran. **Aujourd'hui : texte uniquement** |
 | 🟡 App Android native | Construite, bundle vérifié le 22/10, **jamais lancée sur un téléphone** |
-| 🟡 Abonnement Fiyen (ce que la compagnie paie à la plateforme) | Affiché en lecture ; pas d'écran pour le modifier (inséré en base) |
+| 🟡 Abonnement Toolé (ce que la compagnie paie à la plateforme) | Affiché en lecture ; pas d'écran pour le modifier (inséré en base) |
 
 ### Pas fait
 
@@ -648,7 +648,7 @@ présence réelle des livreurs sous les yeux.
 
 | Commande | Ce qu'elle vérifie |
 | --- | --- |
-| `cd backend && FIYEN_TESTS_INTEGRATION=1 go test ./...` | Règles du serveur contre une vraie base et un vrai Redis |
+| `cd backend && TOOLE_TESTS_INTEGRATION=1 go test ./...` | Règles du serveur contre une vraie base et un vrai Redis |
 | `node backend/scripts/test-<nom>.mjs` | Parcours complets contre l'API, ou dans Chrome pour les `-ui` |
 
 Les scripts doivent être lancés **un par un, à une minute d'intervalle** :
@@ -659,7 +659,7 @@ protection qui marche, pas un bug).
 
 | Suite | Type | Résultat |
 | --- | --- | --- |
-| `go test ./...` avec `FIYEN_TESTS_INTEGRATION=1` | unitaires + intégration Go (vraie base, vrai Redis) | ✅ tout vert, dont 12 + 5 (barème), 5 + 2 (statistiques), 2 (inscription) nouveaux |
+| `go test ./...` avec `TOOLE_TESTS_INTEGRATION=1` | unitaires + intégration Go (vraie base, vrai Redis) | ✅ tout vert, dont 12 + 5 (barème), 5 + 2 (statistiques), 2 (inscription) nouveaux |
 | `gofmt` + `go vet` | analyse statique Go | ✅ |
 | `tsc -b` sur les 4 fronts web + `tsc` app mobile | types TypeScript | ✅ |
 | `npm test` (app-livreur-mobile) | unitaires Node, simulation du push | 9/9 |
@@ -733,7 +733,7 @@ ci-dessous) : l'ancienne modification y est conservée.
 | 3. Push dans l'app Android | 🟡 **code fait et testé en simulation ; jamais reçu sur un vrai téléphone** (demande un compte Expo et un téléphone, voir plus bas) | 9 tests Node de la logique (`app-livreur-mobile/tests/push.test.mjs`, `npm test`) ; types OK ; bundle Android construit (1,6 Mo) |
 | 4. Finitions | ✅ barre de progression animée par `transform` (4 copies du CSS) ; test du bouton « Itinéraire » | `test-itineraire-ui.mjs` **7/7**, Chrome headless contre l'API locale |
 | 5. Passe « effet waouh » | ✅ fait (détail et mesures plus bas) | `test-commande-ui.mjs` **10/10** (Chrome headless, 390 px) ; audit contraste et libellés automatisé (`AUDIT=1`) |
-| 6. « Pourquoi Fiyen gagne » + script de démo | ✅ fait (§1 et §5) | — |
+| 6. « Pourquoi Toolé gagne » + script de démo | ✅ fait (§1 et §5) | — |
 
 **Depuis la reprise :**
 - Seed : historique de **111 courses datées du 1er septembre à hier**
@@ -764,8 +764,8 @@ ci-dessous) : l'ancienne modification y est conservée.
   barème ne réécrit pas les commandes passées (test dédié).
 - Affiché au partenaire (récapitulatif + suivi) et à la compagnie (file des
   commandes entrantes). Le reçu ne l'affiche **pas** encore.
-- `config_tarifaire` (ce que la compagnie paie à Fiyen) est inchangé ; sa
-  carte d'accueil s'appelle maintenant « Votre abonnement Fiyen », pour ne pas
+- `config_tarifaire` (ce que la compagnie paie à Toolé) est inchangé ; sa
+  carte d'accueil s'appelle maintenant « Votre abonnement Toolé », pour ne pas
   la confondre avec les tarifs de la compagnie.
 - Le jeu de démo publie un barème **d'exemple** (≤ 3 km 1 000 F, ≤ 8 km
   1 500 F, ≤ 15 km 2 500 F).
@@ -803,7 +803,7 @@ Reset vérifié en 16 s, historique de deux mois compris (bug corrigé).
    `app.json`. Sans lui, l'app affiche l'état « non configuré » et ne reçoit
    rien.
 2. Identifiants Android : créer un projet Firebase (gratuit), ajouter l'app
-   `bf.fiyen.livreur`, télécharger `google-services.json`, le déclarer dans
+   `bf.toole.livreur`, télécharger `google-services.json`, le déclarer dans
    `app.json` (`android.googleServicesFile`), puis déposer la clé de compte de
    service FCM V1 avec `npx eas credentials`. **Ne pas committer ces fichiers.**
 3. Téléphone Android 7+ en débogage USB. Dans `.env` de l'app :
@@ -848,7 +848,7 @@ Reset vérifié en 16 s, historique de deux mois compris (bug corrigé).
   apps en ont déjà, neutralisées par `prefers-reduced-motion`) ; les fonds en
   dégradé (blocs verts) ne sont pas évalués par l'audit automatique.
 
-**Tâche 6** : section « Pourquoi Fiyen gagne » (§1), script de démo ramené
+**Tâche 6** : section « Pourquoi Toolé gagne » (§1), script de démo ramené
 à ~15 min avec le barème et les statistiques (§5), statut mis à jour (§6).
 
 **Régression finale du 22/10** : tout vert (§11). Jeu de démo rechargé.
@@ -868,12 +868,12 @@ Le Wi-Fi est classé « réseau public » par Windows, qui bloque alors toute
 connexion entrante. Dans un **PowerShell lancé en administrateur** :
 
 ```powershell
-New-NetFirewallRule -DisplayName "Fiyen dev (Wi-Fi local)" -Direction Inbound -Protocol TCP -LocalPort 8090,5173,5175,5176,5177 -Action Allow -Profile Any -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName "Toolé dev (Wi-Fi local)" -Direction Inbound -Protocol TCP -LocalPort 8090,5173,5175,5176,5177 -Action Allow -Profile Any -RemoteAddress LocalSubnet
 ```
 
 `LocalSubnet` limite l'ouverture aux appareils du même réseau. Pour la
 retirer après les essais :
-`Remove-NetFirewallRule -DisplayName "Fiyen dev (Wi-Fi local)"`.
+`Remove-NetFirewallRule -DisplayName "Toolé dev (Wi-Fi local)"`.
 
 Vérification depuis le téléphone : ouvrir `http://192.168.11.117:8090/health`
 dans le navigateur, qui doit afficher `"statut":"ok"`.
@@ -886,7 +886,7 @@ dans le navigateur, qui doit afficher `"statut":"ok"`.
    depuis cette source** (Chrome ou Fichiers) : accepter pour cette fois.
    Play Protect peut avertir d'une « application inconnue » : c'est normal
    pour un APK hors Play Store.
-3. Ouvrir **Fiyen Livreur**. Sur l'écran de connexion, en bas : « Serveur :
+3. Ouvrir **Toolé Livreur**. Sur l'écran de connexion, en bas : « Serveur :
    http://192.168.11.117:8090 ». Si l'IP du PC a changé : **Modifier
    l'adresse du serveur** → nouvelle adresse → **Tester et enregistrer**.
 4. Se connecter avec un livreur de démo (mot de passe `motdepasse123`) :

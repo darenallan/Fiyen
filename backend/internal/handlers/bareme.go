@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/tarifs"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/tarifs"
 )
 
 // VersionBareme est une version publiée du barème d'une compagnie.

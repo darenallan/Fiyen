@@ -9,8 +9,8 @@ const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL ?? 'ws://localhost:8090';
 const PROFIL_DEMO_STOCKAGE =
   import.meta.env.VITE_DEMO === '1' ? import.meta.env.VITE_DEMO_PROFIL : undefined;
 const DEMO_PARTICULIER = PROFIL_DEMO_STOCKAGE === 'particulier';
-const CLE_TOKEN = PROFIL_DEMO_STOCKAGE ? `fiyen_demo_${PROFIL_DEMO_STOCKAGE}_token` : 'fiyen_partenaire_token';
-const CLE_REFRESH = PROFIL_DEMO_STOCKAGE ? `fiyen_demo_${PROFIL_DEMO_STOCKAGE}_refresh` : 'fiyen_partenaire_refresh';
+const CLE_TOKEN = PROFIL_DEMO_STOCKAGE ? `toole_demo_${PROFIL_DEMO_STOCKAGE}_token` : 'toole_partenaire_token';
+const CLE_REFRESH = PROFIL_DEMO_STOCKAGE ? `toole_demo_${PROFIL_DEMO_STOCKAGE}_refresh` : 'toole_partenaire_refresh';
 
 /**
  * Marge avant expiration à partir de laquelle on renouvelle sans attendre.

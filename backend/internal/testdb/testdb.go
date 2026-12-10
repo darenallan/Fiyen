@@ -11,7 +11,7 @@
 // doit rester exécutable sur une machine où le conteneur ne tourne pas.
 //
 // Ce confort a un revers : une intégration continue mal configurée passerait au
-// vert sans rien vérifier. Poser FIYEN_TESTS_INTEGRATION=1 rend alors l'absence
+// vert sans rien vérifier. Poser TOOLE_TESTS_INTEGRATION=1 rend alors l'absence
 // de base fatale — c'est ce qu'il faudra mettre dans la CI le jour où elle
 // existera.
 package testdb
@@ -30,20 +30,20 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/redis/go-redis/v9"
 
-	"fiyen-backend/internal/util"
+	"toole-backend/internal/util"
 )
 
 // exigeIntegration rend l'absence de base ou de Redis fatale au lieu de
 // silencieuse. Sans cela, une CI mal configurée afficherait un vert trompeur.
 func exigeIntegration() bool {
-	return os.Getenv("FIYEN_TESTS_INTEGRATION") == "1"
+	return os.Getenv("TOOLE_TESTS_INTEGRATION") == "1"
 }
 
 // indisponible ignore le test, ou le fait échouer si l'intégration est exigée.
 func indisponible(t *testing.T, format string, args ...any) {
 	t.Helper()
 	if exigeIntegration() {
-		t.Fatalf("FIYEN_TESTS_INTEGRATION=1 mais "+format, args...)
+		t.Fatalf("TOOLE_TESTS_INTEGRATION=1 mais "+format, args...)
 	}
 	t.Skipf(format, args...)
 }

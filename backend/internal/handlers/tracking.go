@@ -9,9 +9,9 @@ import (
 	"github.com/gofiber/websocket/v2"
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/tracking"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/models"
+	"toole-backend/internal/tracking"
 )
 
 type positionEntrante struct {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"fiyen-backend/internal/middleware"
+	"toole-backend/internal/middleware"
 )
 
 // Enregistrement des jetons de notification.

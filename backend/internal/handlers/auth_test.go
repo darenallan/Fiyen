@@ -10,9 +10,9 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"fiyen-backend/internal/config"
-	"fiyen-backend/internal/testdb"
-	"fiyen-backend/internal/util"
+	"toole-backend/internal/config"
+	"toole-backend/internal/testdb"
+	"toole-backend/internal/util"
 )
 
 func appInscription(deps *Deps) *fiber.App {

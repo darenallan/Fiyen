@@ -1,8 +1,8 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8090';
 const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL ?? 'ws://localhost:8090';
 
-const CLE_TOKEN = 'fiyen_livreur_token';
-const CLE_REFRESH = 'fiyen_livreur_refresh';
+const CLE_TOKEN = 'toole_livreur_token';
+const CLE_REFRESH = 'toole_livreur_refresh';
 
 /**
  * Marge avant expiration à partir de laquelle on renouvelle sans attendre.

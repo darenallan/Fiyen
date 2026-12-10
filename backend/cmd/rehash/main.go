@@ -34,7 +34,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
-	"fiyen-backend/internal/util"
+	"toole-backend/internal/util"
 )
 
 // tables portant un `telephone_hash`. Liste fermée : le nom est concaténé dans

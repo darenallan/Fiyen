@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"fiyen-backend/internal/models"
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/models"
+	"toole-backend/internal/testdb"
 )
 
 // Le canal de position relayé au destinataire est celui du livreur : il émet

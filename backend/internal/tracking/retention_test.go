@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"fiyen-backend/internal/testdb"
-	"fiyen-backend/internal/tracking"
+	"toole-backend/internal/testdb"
+	"toole-backend/internal/tracking"
 )
 
 // La rétention supprime des données qu'on ne reconstitue pas. Ces tests bornent

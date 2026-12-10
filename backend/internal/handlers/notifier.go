@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/notifications"
+	"toole-backend/internal/notifications"
 )
 
 // Envoi des notifications depuis les handlers.

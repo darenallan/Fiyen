@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"fiyen-backend/internal/middleware"
-	"fiyen-backend/internal/testdb"
+	"toole-backend/internal/middleware"
+	"toole-backend/internal/testdb"
 )
 
 func appStats(deps *Deps, claims *middleware.Claims) *fiber.App {
@@ -114,7 +114,7 @@ func TestExport_CSVPourExcelSansInjectionDeFormule(t *testing.T) {
 	if !strings.HasPrefix(texte, "\xef\xbb\xbfNuméro;Statut;") {
 		t.Errorf("entête inattendue : %q", texte[:40])
 	}
-	if !strings.Contains(rep.Header.Get("Content-Disposition"), "fiyen-courses-") {
+	if !strings.Contains(rep.Header.Get("Content-Disposition"), "toole-courses-") {
 		t.Errorf("nom de fichier absent")
 	}
 	if strings.Contains(texte, ";=HYPERLINK") || strings.Contains(texte, ";\"=HYPERLINK") {

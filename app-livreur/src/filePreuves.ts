@@ -13,7 +13,7 @@ import { api, ApiError, type BrouillonPreuve } from './api';
  * kilo-octets et que le reste de l'application stocke déjà là.
  */
 
-const CLE_FILE = 'fiyen_preuves_en_attente';
+const CLE_FILE = 'toole_preuves_en_attente';
 
 /**
  * Trois preuves au plus. Un quota `localStorage` est de 5 Mo environ, et une

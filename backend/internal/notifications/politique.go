@@ -123,7 +123,7 @@ var ErrSMSNonConfigure = errors.New("aucune passerelle SMS configurée")
 
 // FournisseurSMS envoie un message court à un numéro.
 //
-// Le numéro n'est jamais stocké en clair côté Fiyen : l'appelant doit le
+// Le numéro n'est jamais stocké en clair côté Toolé : l'appelant doit le
 // fournir au moment de l'envoi, et il ne transite pas par les journaux.
 type FournisseurSMS interface {
 	Envoyer(ctx context.Context, telephone string, texte string) error

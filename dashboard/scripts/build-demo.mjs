@@ -1,5 +1,5 @@
 // Construit le dashboard de démonstration en UN fichier HTML autonome
-// (dist-demo/fiyen-demo.html), à envoyer à un prospect : il s'ouvre d'un
+// (dist-demo/toole-demo.html), à envoyer à un prospect : il s'ouvre d'un
 // double-clic, sans serveur ni compte. Seules les tuiles de la carte
 // demandent internet.
 import { execSync } from 'node:child_process';
@@ -36,7 +36,7 @@ html = html.replace(/<script type="module"[^>]*src="\.\/assets\/([^"]+)"[^>]*><\
 html = html
   .replace('<html lang="en">', '<html lang="fr">')
   .replace(/<link rel="icon"[^>]*>/, '')
-  .replace(/<title>[^<]*<\/title>/, '<title>Fiyen — Dashboard compagnie (démonstration)</title>');
+  .replace(/<title>[^<]*<\/title>/, '<title>Toolé — Dashboard compagnie (démonstration)</title>');
 
 // Tout fichier de assets/ encore cité (attribut ou import() dans le JS) serait
 // introuvable une fois le HTML envoyé seul.
@@ -45,6 +45,6 @@ const jsSepares = fichiers.filter((f) => f.endsWith('.js'));
 if (jsSepares.length > 1) throw new Error(`Plusieurs paquets JS : ${jsSepares.join(', ')}`);
 if (restants.length) throw new Error(`Fichiers non intégrés : ${restants.join(', ')}`);
 
-const sortie = join(dist, 'fiyen-demo.html');
+const sortie = join(dist, 'toole-demo.html');
 writeFileSync(sortie, html);
 console.log(`\n${sortie}  ${(html.length / 1024).toFixed(0)} Ko  (${fichiers.length} fichiers intégrés)`);

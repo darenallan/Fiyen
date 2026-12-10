@@ -9,7 +9,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	"fiyen-backend/internal/models"
+	"toole-backend/internal/models"
 )
 
 // Le renommage `client` → `destinataire` a changé la forme des jetons. Ceux

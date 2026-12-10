@@ -7,7 +7,7 @@ export function Marque({ taille = 'normal' }: { taille?: 'normal' | 'grand' }) {
   return (
     <div>
       <div className="marque" style={grand ? { fontSize: 40, letterSpacing: '0.26em' } : undefined}>
-        Fiyen
+        Toolé
       </div>
       <div className="marque-sous">Delivery</div>
     </div>

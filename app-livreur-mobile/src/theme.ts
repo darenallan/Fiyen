@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 /**
- * Charte Fiyen Delivery, alignée sur les trois interfaces web
+ * Charte Toolé Delivery, alignée sur les trois interfaces web
  * (app-client/src/index.css fait référence).
  *
  * Terracotta sur fond chaud : `primary` tient 4,98:1 avec du blanc, et le noir

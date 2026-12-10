@@ -1,4 +1,4 @@
-# Fiyen — blueprint Render (offre payante, région Francfort).
+# Toolé — blueprint Render (offre payante, région Francfort).
 #
 # Mode d'emploi : HEBERGEMENT.md, §0. Champs vérifiés le 10/12/2026 sur
 # render.com/docs/blueprint-spec ; les prix sont à reconfirmer.
@@ -13,7 +13,7 @@
 services:
   # ── API Go ──────────────────────────────────────────────────────────────
   - type: web
-    name: fiyen-api
+    name: toole-api
     runtime: go
     region: frankfurt
     # Plus petite offre payante. Nécessaire : l'offre gratuite se met en
@@ -39,14 +39,14 @@ services:
     envVars:
       - key: DATABASE_URL
         fromDatabase:
-          name: fiyen-db
+          name: toole-db
           property: connectionString
       # Réseau privé Render : « hôte:port », sans mot de passe ni TLS. La base
       # Key Value n'accepte aucune connexion extérieure (ipAllowList vide).
       - key: REDIS_ADDR
         fromService:
           type: keyvalue
-          name: fiyen-redis
+          name: toole-redis
           property: hostport
       - key: JWT_SECRET
         generateValue: true
@@ -58,13 +58,13 @@ services:
       - key: PROXY_DE_CONFIANCE
         value: "1"
       - key: CORS_ORIGINS
-        value: https://fiyen-app.onrender.com,https://fiyen-partenaire.onrender.com,https://fiyen-livreur.onrender.com,https://fiyen-suivi.onrender.com
+        value: https://toole-app.onrender.com,https://toole-partenaire.onrender.com,https://toole-livreur.onrender.com,https://toole-suivi.onrender.com
       - key: URL_PUBLIQUE
-        value: https://fiyen-api.onrender.com
+        value: https://toole-api.onrender.com
       - key: URL_SUIVI
-        value: https://fiyen-suivi.onrender.com
+        value: https://toole-suivi.onrender.com
       - key: URL_ESPACE_PARTENAIRE
-        value: https://fiyen-partenaire.onrender.com
+        value: https://toole-partenaire.onrender.com
       - key: TRACES_RETENTION_JOURS
         value: "90"
       # PAIEMENT_AGREGATEUR volontairement absent : aucun agrégateur n'est
@@ -72,7 +72,7 @@ services:
 
   # ── Redis (présence, diffusion des positions, limites de débit) ─────────
   - type: keyvalue
-    name: fiyen-redis
+    name: toole-redis
     region: frankfurt
     plan: 256mb
     ipAllowList: []
@@ -85,7 +85,7 @@ services:
   # clé (dashboard/src/fondDeCarte.ts) ; vide, c'est le fond Esri sans clé,
   # qui convient à une démo et pas à la production.
   - type: web
-    name: fiyen-app
+    name: toole-app
     runtime: static
     rootDir: dashboard
     buildCommand: npm ci && npm run build
@@ -107,9 +107,9 @@ services:
         value: strict-origin-when-cross-origin
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://fiyen-api.onrender.com
+        value: https://toole-api.onrender.com
       - key: VITE_WS_BASE_URL
-        value: wss://fiyen-api.onrender.com
+        value: wss://toole-api.onrender.com
       - key: VITE_TUILES_URL
         sync: false
       - key: VITE_TUILES_ATTRIBUTION
@@ -118,7 +118,7 @@ services:
         sync: false
 
   - type: web
-    name: fiyen-partenaire
+    name: toole-partenaire
     runtime: static
     rootDir: app-partenaire
     buildCommand: npm ci && npm run build
@@ -140,9 +140,9 @@ services:
         value: strict-origin-when-cross-origin
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://fiyen-api.onrender.com
+        value: https://toole-api.onrender.com
       - key: VITE_WS_BASE_URL
-        value: wss://fiyen-api.onrender.com
+        value: wss://toole-api.onrender.com
       - key: VITE_TUILES_URL
         sync: false
       - key: VITE_TUILES_ATTRIBUTION
@@ -151,7 +151,7 @@ services:
         sync: false
 
   - type: web
-    name: fiyen-suivi
+    name: toole-suivi
     runtime: static
     rootDir: app-client
     buildCommand: npm ci && npm run build
@@ -173,9 +173,9 @@ services:
         value: strict-origin-when-cross-origin
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://fiyen-api.onrender.com
+        value: https://toole-api.onrender.com
       - key: VITE_WS_BASE_URL
-        value: wss://fiyen-api.onrender.com
+        value: wss://toole-api.onrender.com
       - key: VITE_TUILES_URL
         sync: false
       - key: VITE_TUILES_ATTRIBUTION
@@ -184,7 +184,7 @@ services:
         sync: false
 
   - type: web
-    name: fiyen-livreur
+    name: toole-livreur
     runtime: static
     rootDir: app-livreur
     buildCommand: npm ci && npm run build
@@ -206,19 +206,19 @@ services:
         value: strict-origin-when-cross-origin
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://fiyen-api.onrender.com
+        value: https://toole-api.onrender.com
       - key: VITE_WS_BASE_URL
-        value: wss://fiyen-api.onrender.com
+        value: wss://toole-api.onrender.com
 
 databases:
-  - name: fiyen-db
+  - name: toole-db
     region: frankfurt
     # PostGIS est pris en charge par Render Postgres ; la migration 0001 fait
     # le CREATE EXTENSION. S'il manquait, la migration échouerait et le
     # déploiement serait annulé : rien ne démarre sur un schéma incomplet.
     postgresMajorVersion: "17"
     plan: 0.1c-256mb
-    databaseName: fiyen
+    databaseName: toole
     # Connexions extérieures fermées : la base ne sert que l'API. Pour un
     # pg_dump depuis le PC, ajouter son IP le temps de l'opération.
     ipAllowList: []

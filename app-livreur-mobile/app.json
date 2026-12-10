@@ -1,14 +1,15 @@
 {
   "expo": {
-    "name": "Fiyen Livreur",
+    "name": "Toolé Livreur",
     "slug": "fiyen-livreur",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "scheme": "fiyenlivreur",
+    "scheme": "toolelivreur",
     "ios": {
       "supportsTablet": false,
+      "bundleIdentifier": "bf.toole.livreur",
       "infoPlist": {
         "UIBackgroundModes": [
           "location"
@@ -18,7 +19,7 @@
       }
     },
     "android": {
-      "package": "bf.fiyen.livreur",
+      "package": "bf.toole.livreur",
       "adaptiveIcon": {
         "backgroundColor": "#F5EFE1",
         "foregroundImage": "./assets/android-icon-foreground.png",
