@@ -3,6 +3,7 @@ import {
   appel, ErreurApi, fcfa, lienPublic, urlImage,
   type ArticleDetail, type ArticleResume, type Boutique, type Quartier, type Totaux, type VueSuivi,
 } from '../api';
+import logo from '../assets/logo-toole.png';
 import { aller, coordonnees, mesCommandes, panier, usePanier } from '../etat';
 import { IconeAlerte, IconeCheck, IconeColis, IconeMoto } from '../composants/Icones';
 
@@ -134,7 +135,7 @@ export function Accueil() {
     <>
       <header className="heros heros-marche">
         <div className="marque">
-          <img src="./logo-toole.png" alt="Toolé" width="56" height="56" />
+          <img src={logo} alt="Toolé" width="56" height="56" />
           <span className="eyebrow">Toolé · Marché</span>
         </div>
         <h1>Les boutiques du quartier, livrées chez vous.</h1>

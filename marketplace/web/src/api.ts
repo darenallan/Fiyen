@@ -6,7 +6,9 @@
 export const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 export function urlImage(chemin?: string | null): string | undefined {
-  return chemin ? BASE + chemin : undefined;
+  if (!chemin) return undefined;
+  // La démo autonome intègre ses photos en data: — rien à préfixer.
+  return chemin.startsWith('data:') ? chemin : BASE + chemin;
 }
 
 export class ErreurApi extends Error {

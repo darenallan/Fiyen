@@ -5,7 +5,7 @@
 // sont jamais mis en cache — les positions en attente sont gérées côté app dans
 // localStorage, pas ici, car elles doivent survivre à une mise à jour du worker.
 
-const CACHE = 'toole-livreur-v3';
+const CACHE = 'toole-livreur-v4';
 const COQUILLE = [
   '/',
   '/index.html',

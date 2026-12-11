@@ -19,7 +19,20 @@ const racine = join(ici, '..');
 
 const APPS = {
   'app-livreur': { sortie: 'Toole-livreur-demo.html', titre: 'Toolé — App livreur (démonstration)' },
-  'app-client': { sortie: 'Toole-destinataire-demo.html', titre: 'Toolé — Suivi destinataire (démonstration)' },
+  'app-client': {
+    sortie: 'Toole-destinataire-demo.html',
+    titre: 'Toolé — Suivi destinataire (démonstration)',
+    // Le lien « Boutiques » mène à la démo de la marketplace, posée à côté.
+    env: { VITE_MARCHE_URL: './Toole-marche-demo.html' },
+  },
+  // Marketplace Toolé : son propre faux serveur (src/demo/serveur.ts), sans le
+  // simulateur commun — elle parle à son API en chemins relatifs.
+  marche: {
+    dossier: 'marketplace/web',
+    sortie: 'Toole-marche-demo.html',
+    titre: 'Toolé — Marché (démonstration)',
+    sansSimulateur: true,
+  },
   'app-partenaire': { sortie: 'Toole-partenaire-demo.html', titre: 'Toolé — Espace partenaire (démonstration)' },
   // Même application, profil « particulier » : on arrive par le lien de la
   // compagnie et on demande un livreur sans avoir de compte.
@@ -57,12 +70,14 @@ for (const nom of aConstruire) {
   }
 
   // Le simulateur commun est recopié (projets Vite indépendants, pas de workspace).
-  mkdirSync(join(dossier, 'src', 'demo'), { recursive: true });
-  const source = readFileSync(join(ici, 'commun', 'simulateur.ts'), 'utf8');
-  writeFileSync(
-    join(dossier, 'src', 'demo', 'simulateur.ts'),
-    '// COPIE GÉNÉRÉE depuis livraison-demo/commun/simulateur.ts — ne pas modifier ici.\n' + source,
-  );
+  if (!app.sansSimulateur) {
+    mkdirSync(join(dossier, 'src', 'demo'), { recursive: true });
+    const source = readFileSync(join(ici, 'commun', 'simulateur.ts'), 'utf8');
+    writeFileSync(
+      join(dossier, 'src', 'demo', 'simulateur.ts'),
+      '// COPIE GÉNÉRÉE depuis livraison-demo/commun/simulateur.ts — ne pas modifier ici.\n' + source,
+    );
+  }
 
   execSync('npx tsc -b', { cwd: dossier, stdio: 'inherit' });
 
