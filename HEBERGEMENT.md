@@ -36,8 +36,10 @@ automatiques.
 **Version d'essai gratuite** : `render-essai.yaml` (mêmes services, mêmes
 adresses, offres `free`). Dans Render, saisir `render-essai.yaml` dans
 « Blueprint Path ». Pour essayer seulement : l'API s'endort après 15 min,
-la base **expire au bout de 30 jours**, les migrations tournent au démarrage
-faute de preDeployCommand. Passer au payant = changer l'offre de chaque
+les migrations tournent au démarrage faute de preDeployCommand. La base
+est chez **Neon** (gratuite, n'expire pas) : Render n'accepte qu'une base
+gratuite par compte. Coller dans `DATABASE_URL` l'adresse **directe**
+(sans pooling : l'API tient des verrous de session), avec `sslmode=require`. Passer au payant = changer l'offre de chaque
 service, sans changer d'adresse.
 
 ### Ce que fait le blueprint, et pourquoi
