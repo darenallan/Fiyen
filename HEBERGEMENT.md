@@ -52,7 +52,7 @@ automatiques.
 
 ### Pas à pas (à faire par Daren)
 
-1. **Pousser le code** sur `github.com/darenallan/Toolé` (branche `main`,
+1. **Pousser le code** sur `github.com/darenallan/Fiyen` (branche `main`,
    après fusion de `j1-securite`). Vérifier qu'aucun `.env` ne part.
 2. **Générer la clé des numéros** : `openssl rand -hex 32`. La ranger dans le
    gestionnaire de mots de passe **avant** de continuer : la perdre rend tous

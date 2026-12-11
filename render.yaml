@@ -41,13 +41,14 @@ services:
         fromDatabase:
           name: toole-db
           property: connectionString
-      # Réseau privé Render : « hôte:port », sans mot de passe ni TLS. La base
-      # Key Value n'accepte aucune connexion extérieure (ipAllowList vide).
+      # Réseau privé Render. Render refuse « hostport » pour une base Key Value
+      # (« cannot refer to hostport ») : on prend l'URL redis://…, que
+      # database.optionsRedis sait lire. Aucune connexion extérieure (ipAllowList vide).
       - key: REDIS_ADDR
         fromService:
           type: keyvalue
           name: toole-redis
-          property: hostport
+          property: connectionString
       - key: JWT_SECRET
         generateValue: true
       # 64 caractères hexadécimaux (openssl rand -hex 32), saisis à la
