@@ -680,6 +680,34 @@ profil `pilote` produit un **APK** (pas de Play Store au pilote) et incrémente
 le numéro de version tout seul. **Il ne sert à rien tant que l'API n'est pas
 déployée** à cette adresse.
 
+### Mises à jour à distance (EAS Update)
+
+Couleurs, textes, écrans, corrections : publiés sans repasser par un store.
+Chaque profil a son canal (`preview`, `demo`, `pilote` → `production`).
+
+```bash
+cd app-livreur-mobile && npm run maj:pilote -- "ce qui change"
+```
+
+- **Toujours par `npm run maj:<profil>`**, jamais `eas update` à la main : une
+  mise à jour ne reprend pas les `env` du profil de build, et publiée sans
+  elles elle enverrait les livreurs vers une autre API.
+  `scripts/publier-maj.mjs` les relit dans `eas.json`.
+- **`runtimeVersion` suit `version`** (politique `appVersion`). Tout
+  changement natif (permission, montée d'Expo, icône, nom, bibliothèque
+  native) impose d'incrémenter `version` dans `app.json` **et** une nouvelle
+  build : sinon une mise à jour atteindrait une app incapable de l'exécuter.
+- **Jamais de rechargement en service.** Au démarrage, expo-updates télécharge
+  sans faire attendre l'écran et applique au démarrage suivant. Le suivi GPS
+  gardant l'app vivante des jours, on revérifie au retour au premier plan (au
+  plus toutes les 30 min) et on applique seulement hors session ou hors
+  service (`misesAJourLogique.ts`, testé).
+- Une build faite **avant** ce branchement (11/12/2026) ne recevra jamais de
+  mise à jour : la réinstaller.
+- Gratuit jusqu'à 1 000 utilisateurs mis à jour par mois (offre Free d'EAS).
+- Non vérifié sur un appareil : le premier essai fait partie de l'essai
+  terrain.
+
 ## Déploiement
 
 `render.yaml` à la racine, mode d'emploi dans `HEBERGEMENT.md` §0. **Rien
