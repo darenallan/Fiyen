@@ -9,7 +9,8 @@
 # - l'API s'endort après 15 min sans requête ; le réveil prend ~1 min, et
 #   pendant le sommeil WebSockets, purges et rapprochement des paiements
 #   s'arrêtent ;
-# - la base gratuite EXPIRE au bout de 30 jours : tout est perdu ;
+# - base chez Neon (offre gratuite, n'expire pas) : Render n'accepte qu'une
+#   base gratuite par compte, et la sienne expire au bout de 30 jours ;
 # - pas de preDeployCommand : les migrations tournent au démarrage de l'API.
 
 services:
@@ -36,10 +37,14 @@ services:
       paths:
         - backend/**
     envVars:
+      # Base hébergée chez Neon (neon.tech), pas chez Render : Render n'accepte
+      # qu'une base gratuite par compte, et la sienne expire au bout de 30 jours.
+      # Coller l'adresse DIRECTE (case « Connection pooling » décochée) : l'API
+      # pose des verrous consultatifs de session (purges, rapprochement des
+      # paiements), que le pooler de Neon, en mode transaction, ne garde pas.
+      # Garder ?sslmode=require. PostGIS : la migration 0001 fait le CREATE EXTENSION.
       - key: DATABASE_URL
-        fromDatabase:
-          name: toole-db
-          property: connectionString
+        sync: false
       # Réseau privé Render. Render refuse « hostport » pour une base Key Value
       # (« cannot refer to hostport ») : on prend l'URL redis://…, que
       # database.optionsRedis sait lire. Aucune connexion extérieure (ipAllowList vide).
@@ -210,15 +215,4 @@ services:
       - key: VITE_WS_BASE_URL
         value: wss://toole-api.onrender.com
 
-databases:
-  - name: toole-db
-    region: frankfurt
-    # PostGIS est pris en charge par Render Postgres ; la migration 0001 fait
-    # le CREATE EXTENSION. S'il manquait, la migration échouerait et le
-    # déploiement serait annulé : rien ne démarre sur un schéma incomplet.
-    postgresMajorVersion: "17"
-    plan: free
-    databaseName: toole
-    # Connexions extérieures fermées : la base ne sert que l'API. Pour un
-    # pg_dump depuis le PC, ajouter son IP le temps de l'opération.
-    ipAllowList: []
+# Pas de section databases : la base est chez Neon (voir DATABASE_URL).
