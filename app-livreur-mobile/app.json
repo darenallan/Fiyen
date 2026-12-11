@@ -3,6 +3,14 @@
     "name": "Toolé Livreur",
     "slug": "fiyen-livreur",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/0452041a-8456-4ae1-93b6-f3acf89b08bf",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

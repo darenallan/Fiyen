@@ -21,6 +21,8 @@ import { activerPush, desactiverPush } from './src/pushExpo';
 import { messagePourLeLivreur, type EtatPush } from './src/push';
 import { chargerServeur } from './src/serveur';
 import { MODE_DEMO } from './src/demo';
+import { appliquerMiseAJourPrete, chercherMiseAJour } from './src/misesAJour';
+import { peutAppliquer } from './src/misesAJourLogique';
 
 export default function App() {
   const [connecte, setConnecte] = useState<boolean | null>(null);
@@ -52,6 +54,21 @@ export default function App() {
 
     const abonnement = AppState.addEventListener('change', (etat) => {
       if (etat === 'active') void assurerJetonFrais();
+    });
+    return () => abonnement.remove();
+  }, [connecte]);
+
+  // Mises à jour à distance : revérifiées au retour au premier plan, le suivi
+  // GPS pouvant garder l'app ouverte des jours. Appliquées tout de suite hors
+  // session ; en session, c'est l'écran du livreur qui attend la fin de service.
+  useEffect(() => {
+    const verifier = () =>
+      void chercherMiseAJour().then(() => {
+        if (peutAppliquer({ connecte })) void appliquerMiseAJourPrete();
+      });
+    verifier();
+    const abonnement = AppState.addEventListener('change', (etat) => {
+      if (etat === 'active') verifier();
     });
     return () => abonnement.remove();
   }, [connecte]);

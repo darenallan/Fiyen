@@ -6,6 +6,8 @@ import { arreterSuivi, demarrerSuivi, suiviActif, tailleFile, viderFile } from '
 import { couleurs, couleurStatut, styles } from '../theme';
 import { ChatMasque } from './ChatMasque';
 import { MODE_DEMO } from '../demo';
+import { appliquerMiseAJourPrete } from '../misesAJour';
+import { peutAppliquer } from '../misesAJourLogique';
 
 /** Rafraîchissement lent : interroger l'API plus souvent coûterait de la donnée.
  *  En démo, rien ne passe par le réseau : on rafraîchit vite pour que la
@@ -102,6 +104,9 @@ export function EcranLivreur({ onDeconnexion }: { onDeconnexion: () => void }) {
         await arreterSuivi();
       }
       setSuiviDemarre(await suiviActif());
+      // Hors service, le suivi est coupé : c'est le moment d'appliquer une
+      // mise à jour déjà téléchargée, sans rien interrompre.
+      if (peutAppliquer({ connecte: true, statut: statutLivreur })) await appliquerMiseAJourPrete();
     })();
   }, [enService, statutLivreur]);
 
