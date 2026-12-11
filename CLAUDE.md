@@ -723,7 +723,7 @@ n'est encore déployé** : la création du compte et des secrets revient à Dare
   de Postgres.
 - `autoDeployTrigger: checksPass` : seul un commit dont la CI est verte part.
 - Base et Key Value fermées à l'extérieur ; Redis par le réseau privé
-  (`REDIS_ADDR` = `hostport`, sans mot de passe).
+  (`REDIS_ADDR` = `connectionString`, une URL `redis://…` ; Render refuse `hostport` pour une base Key Value).
 - `CLE_TELEPHONE` est saisie à la main (`sync: false`) : Render ne génère que
   du base64, l'API exige 64 caractères hexadécimaux.
 - Noms de service et adresses `*.onrender.com` sont écrits en dur dans le
