@@ -33,6 +33,13 @@ après 15 min (WebSockets coupées, purges et rapprochement des paiements
 arrêtés), et n'a pas de commande de pré-déploiement, donc pas de migrations
 automatiques.
 
+**Version d'essai gratuite** : `render-essai.yaml` (mêmes services, mêmes
+adresses, offres `free`). Dans Render, saisir `render-essai.yaml` dans
+« Blueprint Path ». Pour essayer seulement : l'API s'endort après 15 min,
+la base **expire au bout de 30 jours**, les migrations tournent au démarrage
+faute de preDeployCommand. Passer au payant = changer l'offre de chaque
+service, sans changer d'adresse.
+
 ### Ce que fait le blueprint, et pourquoi
 
 - **Migrations au déploiement** : `preDeployCommand: ./bin/migrate` tourne

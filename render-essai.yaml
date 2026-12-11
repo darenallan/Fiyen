@@ -1,0 +1,224 @@
+# Toolé — blueprint Render GRATUIT, pour essayer. Jamais pour un client.
+#
+# À choisir dans Render : New → Blueprint → « Blueprint Path » = render-essai.yaml.
+# La version payante, pour le pilote, est render.yaml. Mêmes noms de services,
+# donc mêmes adresses : passer au payant = changer l'offre de chaque service
+# dans le tableau de bord (ou recréer le blueprint depuis render.yaml).
+#
+# Limites de l'offre gratuite (à vérifier sur render.com/docs/free) :
+# - l'API s'endort après 15 min sans requête ; le réveil prend ~1 min, et
+#   pendant le sommeil WebSockets, purges et rapprochement des paiements
+#   s'arrêtent ;
+# - la base gratuite EXPIRE au bout de 30 jours : tout est perdu ;
+# - pas de preDeployCommand : les migrations tournent au démarrage de l'API.
+
+services:
+  # ── API Go ──────────────────────────────────────────────────────────────
+  - type: web
+    name: toole-api
+    runtime: go
+    region: frankfurt
+    # Offre gratuite : veille après 15 min sans requête (voir l'en-tête).
+    plan: free
+    rootDir: backend
+    buildCommand: go build -trimpath -o bin/api ./cmd/api && go build -trimpath -o bin/migrate ./cmd/migrate
+    # Offre gratuite : pas de preDeployCommand. Les migrations tournent donc au
+    # démarrage, avant l'API ; un échec empêche l'API de démarrer.
+    # Idempotentes (schema_migrations) : sans migration nouvelle, rien ne change.
+    startCommand: ./bin/migrate && ./bin/api
+    # Sonde de VIE, pas /health : Render redémarre l'instance après 60 s
+    # d'échec. Branché sur /health, une panne de Postgres déclencherait des
+    # redémarrages en boucle qui n'y changent rien (voir CLAUDE.md).
+    healthCheckPath: /health/live
+    # Ne déploie qu'un commit dont la CI (.github/workflows/ci.yml) est verte.
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: toole-db
+          property: connectionString
+      # Réseau privé Render. Render refuse « hostport » pour une base Key Value
+      # (« cannot refer to hostport ») : on prend l'URL redis://…, que
+      # database.optionsRedis sait lire. Aucune connexion extérieure (ipAllowList vide).
+      - key: REDIS_ADDR
+        fromService:
+          type: keyvalue
+          name: toole-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      # 64 caractères hexadécimaux (openssl rand -hex 32), saisis à la
+      # création. Render ne génère que du base64, que l'API refuserait.
+      # LA PERDRE REND TOUS LES COMPTES INTROUVABLES : la noter ailleurs.
+      - key: CLE_TELEPHONE
+        sync: false
+      - key: PROXY_DE_CONFIANCE
+        value: "1"
+      - key: CORS_ORIGINS
+        value: https://toole-app.onrender.com,https://toole-partenaire.onrender.com,https://toole-livreur.onrender.com,https://toole-suivi.onrender.com
+      - key: URL_PUBLIQUE
+        value: https://toole-api.onrender.com
+      - key: URL_SUIVI
+        value: https://toole-suivi.onrender.com
+      - key: URL_ESPACE_PARTENAIRE
+        value: https://toole-partenaire.onrender.com
+      - key: TRACES_RETENTION_JOURS
+        value: "90"
+      # PAIEMENT_AGREGATEUR volontairement absent : aucun agrégateur n'est
+      # branché, le paiement est alors refusé explicitement.
+
+  # ── Redis (présence, diffusion des positions, limites de débit) ─────────
+  - type: keyvalue
+    name: toole-redis
+    region: frankfurt
+    plan: free
+    ipAllowList: []
+    # Rien à conserver : présence et diffusion sont éphémères.
+    persistenceMode: "off"
+
+  # ── Interfaces (sites statiques, gratuits) ──────────────────────────────
+  # VITE_* est inscrit dans le site au build : un changement d'adresse
+  # demande de relancer le build. VITE_TUILES_* branche un fond de carte avec
+  # clé (dashboard/src/fondDeCarte.ts) ; vide, c'est le fond Esri sans clé,
+  # qui convient à une démo et pas à la production.
+  - type: web
+    name: toole-app
+    runtime: static
+    rootDir: dashboard
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - dashboard/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://toole-api.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://toole-api.onrender.com
+      - key: VITE_TUILES_URL
+        sync: false
+      - key: VITE_TUILES_ATTRIBUTION
+        sync: false
+      - key: VITE_TUILES_TAILLE
+        sync: false
+
+  - type: web
+    name: toole-partenaire
+    runtime: static
+    rootDir: app-partenaire
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - app-partenaire/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://toole-api.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://toole-api.onrender.com
+      - key: VITE_TUILES_URL
+        sync: false
+      - key: VITE_TUILES_ATTRIBUTION
+        sync: false
+      - key: VITE_TUILES_TAILLE
+        sync: false
+
+  - type: web
+    name: toole-suivi
+    runtime: static
+    rootDir: app-client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - app-client/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://toole-api.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://toole-api.onrender.com
+      - key: VITE_TUILES_URL
+        sync: false
+      - key: VITE_TUILES_ATTRIBUTION
+        sync: false
+      - key: VITE_TUILES_TAILLE
+        sync: false
+
+  - type: web
+    name: toole-livreur
+    runtime: static
+    rootDir: app-livreur
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - app-livreur/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://toole-api.onrender.com
+      - key: VITE_WS_BASE_URL
+        value: wss://toole-api.onrender.com
+
+databases:
+  - name: toole-db
+    region: frankfurt
+    # PostGIS est pris en charge par Render Postgres ; la migration 0001 fait
+    # le CREATE EXTENSION. S'il manquait, la migration échouerait et le
+    # déploiement serait annulé : rien ne démarre sur un schéma incomplet.
+    postgresMajorVersion: "17"
+    plan: free
+    databaseName: toole
+    # Connexions extérieures fermées : la base ne sert que l'API. Pour un
+    # pg_dump depuis le PC, ajouter son IP le temps de l'opération.
+    ipAllowList: []
