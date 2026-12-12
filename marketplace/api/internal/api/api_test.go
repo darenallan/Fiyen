@@ -108,12 +108,12 @@ func preparerEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `TRUNCATE sessions, comptes, lignes_commande, commandes,
-		photos_articles, articles, boutiques, quartiers CASCADE`); err != nil {
+		photos_articles, articles, boutiques, quartiers, images CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 	coffre, _ := securite.NouveauCoffre(strings.Repeat("ab", 32))
 	f := &fauxLivraison{prix: 1000, statut: "en_attente"}
-	s := &Serveur{DB: pool, Coffre: coffre, Livraison: f, Uploads: t.TempDir(),
+	s := &Serveur{DB: pool, Coffre: coffre, Livraison: f,
 		DureeSession: time.Hour, CORSOrigines: "http://localhost:5178"}
 	e := &env{t: t, s: s, f: f, app: s.Application()}
 

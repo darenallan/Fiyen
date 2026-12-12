@@ -259,7 +259,7 @@ func (s *Serveur) enregistrerImage(c *fiber.Ctx) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	nom, err := images.Enregistrer(s.Uploads, donnees)
+	nom, err := images.Enregistrer(c.Context(), s.DB, donnees)
 	switch {
 	case errors.Is(err, images.ErrTropLourde):
 		return "", fiber.NewError(fiber.StatusRequestEntityTooLarge, err.Error())
@@ -288,11 +288,11 @@ func (s *Serveur) AdminLogo(c *fiber.Ctx) error {
 	}
 	if _, err := s.DB.Exec(c.Context(),
 		`UPDATE boutiques SET logo = $2, updated_at = now() WHERE id = $1`, id, nom); err != nil {
-		images.Supprimer(s.Uploads, nom)
+		images.Supprimer(c.Context(), s.DB, nom)
 		return err
 	}
 	if ancien != nil {
-		images.Supprimer(s.Uploads, *ancien)
+		images.Supprimer(c.Context(), s.DB, *ancien)
 	}
 	return c.JSON(fiber.Map{"logo": urlImage(&nom, true)})
 }
@@ -454,7 +454,7 @@ func (s *Serveur) AdminSupprimerArticle(c *fiber.Ctx) error {
 		return err
 	}
 	for _, f := range fichiers {
-		images.Supprimer(s.Uploads, f)
+		images.Supprimer(c.Context(), s.DB, f)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
@@ -487,7 +487,7 @@ func (s *Serveur) AdminAjouterPhoto(c *fiber.Ctx) error {
 	if err := s.DB.QueryRow(c.Context(),
 		`INSERT INTO photos_articles (article_id, fichier, ordre) VALUES ($1, $2, $3) RETURNING id`,
 		id, nom, n).Scan(&pid); err != nil {
-		images.Supprimer(s.Uploads, nom)
+		images.Supprimer(c.Context(), s.DB, nom)
 		return err
 	}
 	return c.Status(fiber.StatusCreated).JSON(photo{ID: pid, URL: *urlImage(&nom, true)})
@@ -506,7 +506,7 @@ func (s *Serveur) AdminSupprimerPhoto(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	images.Supprimer(s.Uploads, f)
+	images.Supprimer(c.Context(), s.DB, f)
 	return c.SendStatus(fiber.StatusNoContent)
 }
 

@@ -24,8 +24,11 @@ valables si le coût devient un sujet.
 | Espace partenaire | `toole-partenaire` | site statique | 0 $ |
 | App livreur web | `toole-livreur` | site statique | 0 $ |
 | Suivi destinataire | `toole-suivi` | site statique | 0 $ |
+| API marketplace | `toole-marche-api` | `0.5c-512mb` | 7 $/mois |
+| Base marketplace | `toole-marche-db` | `0.1c-256mb` | 6 $/mois + stockage |
+| Site marketplace | `toole-marche` | site statique | 0 $ |
 
-Environ **23 $/mois** hors stockage et hors abonnement d'espace de travail
+Environ **23 $/mois** pour la livraison, **36 $/mois** avec la marketplace, hors stockage et hors abonnement d'espace de travail
 Render. Tout est à **Francfort**, la région Render la plus proche du Burkina.
 
 **Pourquoi l'offre payante pour l'API** : l'offre gratuite se met en veille
@@ -41,6 +44,34 @@ est chez **Neon** (gratuite, n'expire pas) : Render n'accepte qu'une base
 gratuite par compte. Coller dans `DATABASE_URL` l'adresse **directe**
 (sans pooling : l'API tient des verrous de session), avec `sslmode=require`. Passer au payant = changer l'offre de chaque
 service, sans changer d'adresse.
+
+### Marketplace (`marketplace/`)
+
+Dans les mêmes blueprints : son API (`toole-marche-api`), son site
+(`toole-marche`) et sa propre base (`toole-marche-db` ; dans l'essai, une
+seconde base `marketplace` du même projet Neon). Redis est partagé. Le lien
+« Boutiques » de `toole-suivi` y mène (`VITE_MARCHE_URL`).
+
+Valeurs à saisir à la création :
+
+- `CLE_TELEPHONE` de `toole-marche-api` : une **autre** clé `openssl rand -hex 32`
+  que celle de `toole-api`, rangée elle aussi dans le gestionnaire de mots de
+  passe (la perdre rend illisibles les numéros des acheteurs).
+- `LIVRAISON_TELEPHONE` / `LIVRAISON_MOT_DE_PASSE` : le compte **partenaire**
+  « Toolé Marché » chez la compagnie qui livre. Le créer dans `toole-app`
+  **avant** : sans lui, les commandes restent « reçues » et aucun frais de
+  livraison n'est annoncé.
+- Essai seulement : `DATABASE_URL` de la base `marketplace` chez Neon
+  (adresse directe, `sslmode=require`).
+
+Puis, une fois l'API en ligne, le **compte gérant et les quartiers** :
+`./bin/seed` depuis le *Shell* de `toole-marche-api` (offre payante) ; il
+affiche le mot de passe une seule fois. Sur l'offre gratuite, sans Shell, le
+lancer depuis le PC : `DATABASE_URL=<adresse Neon> go run ./cmd/seed` dans
+`marketplace/api`. Le **catalogue** (photos comprises, rangées en base) se
+charge de la même façon depuis le PC avec `-catalogue … -photos …` ; sur
+l'offre payante, ouvrir le temps de l'import l'`ipAllowList` de
+`toole-marche-db` à son IP.
 
 ### Ce que fait le blueprint, et pourquoi
 

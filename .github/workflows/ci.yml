@@ -91,6 +91,56 @@ jobs:
         working-directory: backend
         run: go test -race -count=1 ./...
 
+  marketplace:
+    name: Marketplace (Go)
+    runs-on: ubuntu-latest
+
+    # Base à part : la marketplace a son propre schéma, et son propre
+    # schema_migrations, qui se mêlerait à celui de l'API de livraison.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: toole
+          POSTGRES_PASSWORD: toole_ci_password
+          POSTGRES_DB: marketplace
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U toole -d marketplace"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      TOOLE_TEST_DATABASE_URL: postgres://toole:toole_ci_password@localhost:5432/marketplace?sslmode=disable
+      TOOLE_TESTS_INTEGRATION: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: marketplace/api/go.mod
+          cache-dependency-path: marketplace/api/go.sum
+
+      - name: Formatage
+        working-directory: marketplace/api
+        run: |
+          non_formates=$(gofmt -l ./cmd ./internal)
+          if [ -n "$non_formates" ]; then
+            echo "Fichiers non formatés :"
+            echo "$non_formates"
+            exit 1
+          fi
+
+      - name: Analyse statique
+        working-directory: marketplace/api
+        run: go vet ./...
+
+      - name: Tests
+        working-directory: marketplace/api
+        run: go test -race -count=1 ./...
+
   fronts:
     name: Fronts (TypeScript)
     runs-on: ubuntu-latest
@@ -106,6 +156,8 @@ jobs:
           - app-client
           - app-partenaire
           - app-livreur-mobile
+          - marketplace/web
+          - marketplace/mobile
 
     steps:
       - uses: actions/checkout@v4
@@ -128,17 +180,17 @@ jobs:
         working-directory: ${{ matrix.projet }}
         run: npx tsc -b --noEmit
 
-      # Seule l'app Expo a des tests unitaires côté front (profils GPS, file
-      # de positions, démo) : `node --test`, sans appareil.
+      # Seules les apps Expo ont des tests unitaires côté front : `node
+      # --test`, sans appareil.
       - name: Tests
-        if: matrix.projet == 'app-livreur-mobile'
+        if: matrix.projet == 'app-livreur-mobile' || matrix.projet == 'marketplace/mobile'
         working-directory: ${{ matrix.projet }}
         run: npm test
 
-      # L'app Expo n'a pas de cible `build` web : `tsc` et ses tests unitaires
-      # sont tout ce qu'on peut en vérifier ici, le reste demande un appareil
-      # (voir app-livreur-mobile/ESSAI-TERRAIN.md).
+      # Les apps Expo n'ont pas de cible `build` web : `tsc` et leurs tests
+      # unitaires sont tout ce qu'on peut en vérifier ici, le reste demande un
+      # appareil (voir app-livreur-mobile/ESSAI-TERRAIN.md).
       - name: Construction
-        if: matrix.projet != 'app-livreur-mobile'
+        if: matrix.projet != 'app-livreur-mobile' && matrix.projet != 'marketplace/mobile'
         working-directory: ${{ matrix.projet }}
         run: npm run build

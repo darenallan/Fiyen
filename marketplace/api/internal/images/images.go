@@ -11,16 +11,24 @@
 //
 // Le nom du fichier est aléatoire : celui de l'envoi n'est jamais utilisé
 // (traversée de chemin, collisions, informations personnelles).
+//
+// Les fichiers vivent dans la table `images`, pas sur le disque : celui d'un
+// service Render est effacé à chaque déploiement (migration 0002).
 package images
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/jpeg"
 	_ "image/png" // décodage
 	"os"
 	"path/filepath"
+	"regexp"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // décodage seulement
@@ -42,9 +50,21 @@ var (
 	ErrDimensions = errors.New("image trop grande")
 )
 
-// Enregistrer décode `donnees`, écrit `<nom>.jpg` (1024 px) et
-// `<nom>_v.jpg` (vignette 400 px) dans `dossier`, et rend `<nom>`.
-func Enregistrer(dossier string, donnees []byte) (string, error) {
+// Base : ce que pgxpool.Pool et pgx.Tx offrent tous deux.
+type Base interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// NomValide : la forme exacte d'un fichier servi, contrôlée avant toute
+// lecture (et par la base, via la contrainte de la table).
+var NomValide = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}\.jpg$`)
+
+var ErrIntrouvable = errors.New("image introuvable")
+
+// Enregistrer décode `donnees`, range `<nom>.jpg` (1024 px) et
+// `<nom>_v.jpg` (vignette 400 px) en base, et rend `<nom>`.
+func Enregistrer(ctx context.Context, base Base, donnees []byte) (string, error) {
 	if len(donnees) > TailleMax {
 		return "", ErrTropLourde
 	}
@@ -68,9 +88,6 @@ func Enregistrer(dossier string, donnees []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(dossier, 0o755); err != nil {
-		return "", err
-	}
 	for _, v := range []struct {
 		suffixe string
 		cote    int
@@ -79,21 +96,63 @@ func Enregistrer(dossier string, donnees []byte) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if err := os.WriteFile(filepath.Join(dossier, nom+v.suffixe+".jpg"), b, 0o644); err != nil {
+		if _, err := base.Exec(ctx, `INSERT INTO images (fichier, octets) VALUES ($1, $2)`,
+			nom+v.suffixe+".jpg", b); err != nil {
 			return "", err
 		}
 	}
 	return nom, nil
 }
 
-// Supprimer retire les deux tailles. Une erreur est ignorée : un fichier
-// orphelin coûte un peu de disque, pas une incohérence.
-func Supprimer(dossier, nom string) {
-	if nom == "" || filepath.Base(nom) != nom {
+// Supprimer retire les deux tailles. Une erreur est ignorée : une image
+// orpheline coûte un peu de place, pas une incohérence.
+func Supprimer(ctx context.Context, base Base, nom string) {
+	if nom == "" {
 		return
 	}
-	_ = os.Remove(filepath.Join(dossier, nom+".jpg"))
-	_ = os.Remove(filepath.Join(dossier, nom+"_v.jpg"))
+	_, _ = base.Exec(ctx, `DELETE FROM images WHERE fichier IN ($1, $2)`, nom+".jpg", nom+"_v.jpg")
+}
+
+// Lire rend les octets d'un fichier servi sous /uploads/.
+func Lire(ctx context.Context, base Base, fichier string) ([]byte, error) {
+	if !NomValide.MatchString(fichier) {
+		return nil, ErrIntrouvable
+	}
+	var b []byte
+	err := base.QueryRow(ctx, `SELECT octets FROM images WHERE fichier = $1`, fichier).Scan(&b)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrIntrouvable
+	}
+	return b, err
+}
+
+// ImporterDossier reprend en base les fichiers d'un ancien dossier uploads/
+// (avant la migration 0002). Idempotent : un fichier déjà présent est laissé.
+// Rien n'est ré-encodé : ces fichiers l'ont été à leur arrivée.
+func ImporterDossier(ctx context.Context, base Base, dossier string) (int, error) {
+	entrees, err := os.ReadDir(dossier)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, e := range entrees {
+		if e.IsDir() || !NomValide.MatchString(e.Name()) {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dossier, e.Name()))
+		if err != nil || len(b) == 0 {
+			continue
+		}
+		tag, err := base.Exec(ctx, `INSERT INTO images (fichier, octets) VALUES ($1, $2) ON CONFLICT DO NOTHING`, e.Name(), b)
+		if err != nil {
+			return n, err
+		}
+		n += int(tag.RowsAffected())
+	}
+	return n, nil
 }
 
 func redimensionner(src image.Image, cote int) image.Image {
