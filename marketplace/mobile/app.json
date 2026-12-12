@@ -1,0 +1,66 @@
+{
+  "expo": {
+    "name": "Toolé Marché",
+    "slug": "toole-marche",
+    "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "toolemarche",
+    "backgroundColor": "#F5EFE1",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#16332A"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "bf.toole.marche",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Votre position, si vous la partagez, guide le livreur jusqu'à votre porte. Elle n'est demandée qu'au moment de commander."
+      }
+    },
+    "android": {
+      "package": "bf.toole.marche",
+      "adaptiveIcon": {
+        "backgroundColor": "#16332A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Votre position, si vous la partagez, guide le livreur jusqu'à votre porte. Elle n'est demandée qu'au moment de commander.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ]
+    ],
+    "owner": "daren_allan"
+  }
+}

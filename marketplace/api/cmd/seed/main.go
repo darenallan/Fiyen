@@ -169,10 +169,6 @@ var prixFin = regexp.MustCompile(`[\s_-]+(\d{2,8})\s*(?:f|fcfa|cfa)?$`)
 
 func importer(ctx context.Context, pool *pgxpool.Pool, dossier, nomBoutique string) {
 	id := boutiqueID(ctx, pool, nomBoutique, "Adresse à compléter", 12.3686, -1.5275, "", "")
-	uploads := os.Getenv("UPLOADS_DIR")
-	if uploads == "" {
-		uploads = "./uploads"
-	}
 	entrees, err := os.ReadDir(dossier)
 	if err != nil {
 		log.Fatal(err)
@@ -189,7 +185,7 @@ func importer(ctx context.Context, pool *pgxpool.Pool, dossier, nomBoutique stri
 			log.Printf("%s : %v", e.Name(), err)
 			continue
 		}
-		fichier, err := images.Enregistrer(uploads, donnees)
+		fichier, err := images.Enregistrer(ctx, pool, donnees)
 		if err != nil {
 			log.Printf("%s ignorée : %v", e.Name(), err)
 			continue
@@ -272,10 +268,6 @@ func importerCatalogue(ctx context.Context, pool *pgxpool.Pool, fichierJSON, dos
 			log.Fatal(err)
 		}
 	}
-	uploads := os.Getenv("UPLOADS_DIR")
-	if uploads == "" {
-		uploads = "./uploads"
-	}
 	crees, deja := 0, 0
 	for _, a := range c.Articles {
 		if a.Nom == "" {
@@ -305,7 +297,7 @@ func importerCatalogue(ctx context.Context, pool *pgxpool.Pool, fichierJSON, dos
 			if err != nil {
 				log.Fatalf("%s : %v", a.Nom, err)
 			}
-			fichier, err := images.Enregistrer(uploads, donnees)
+			fichier, err := images.Enregistrer(ctx, pool, donnees)
 			if err != nil {
 				log.Fatalf("%s, photo %s : %v", a.Nom, p, err)
 			}

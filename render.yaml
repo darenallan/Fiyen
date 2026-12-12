@@ -4,7 +4,8 @@
 # render.com/docs/blueprint-spec ; les prix sont à reconfirmer.
 #
 # Coût mensuel attendu (à vérifier sur render.com/pricing) : API 7 $, base
-# 6 $, Key Value 10 $, les 4 sites statiques gratuits. Soit ~23 $ + stockage.
+# 6 $, Key Value 10 $, les sites statiques gratuits. Soit ~23 $ + stockage,
+# plus la marketplace : API 7 $ et base 6 $, soit ~36 $ en tout.
 #
 # Les adresses *.onrender.com ci-dessous supposent que Render accorde les noms
 # demandés. S'il ajoute un suffixe (nom déjà pris), corriger CORS_ORIGINS,
@@ -183,6 +184,9 @@ services:
         sync: false
       - key: VITE_TUILES_TAILLE
         sync: false
+      # Lien « Boutiques » de la navigation vers la marketplace.
+      - key: VITE_MARCHE_URL
+        value: https://toole-marche.onrender.com/
 
   - type: web
     name: toole-livreur
@@ -211,6 +215,78 @@ services:
       - key: VITE_WS_BASE_URL
         value: wss://toole-api.onrender.com
 
+  # ── Marketplace Toolé (marketplace/) ────────────────────────────────────
+  # Sa propre API et sa propre base : elle commande ses livraisons à toole-api
+  # comme un compte partenaire, sans partager son schéma. Redis est partagé
+  # (préfixe marche:lim:, limites de débit seulement).
+  - type: web
+    name: toole-marche-api
+    runtime: go
+    region: frankfurt
+    plan: 0.5c-512mb
+    rootDir: marketplace/api
+    # bin/seed : compte admin et quartiers (voir HEBERGEMENT.md §0).
+    buildCommand: go build -trimpath -o bin/api ./cmd/api && go build -trimpath -o bin/seed ./cmd/seed
+    # Les migrations sont dans le binaire et passent au démarrage.
+    startCommand: ./bin/api
+    healthCheckPath: /health/live
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - marketplace/api/**
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: toole-marche-db
+          property: connectionString
+      - key: REDIS_ADDR
+        fromService:
+          type: keyvalue
+          name: toole-redis
+          property: connectionString
+      # 64 caractères hexadécimaux (openssl rand -hex 32), une clé DISTINCTE
+      # de celle de toole-api. La perdre rend illisibles les numéros des
+      # acheteurs : la noter ailleurs.
+      - key: CLE_TELEPHONE
+        sync: false
+      - key: PROXY_DE_CONFIANCE
+        value: "1"
+      # Le site seulement : l'app Expo n'envoie pas d'en-tête Origin.
+      - key: CORS_ORIGINS
+        value: https://toole-marche.onrender.com
+      - key: LIVRAISON_URL
+        value: https://toole-api.onrender.com
+      # Compte PARTENAIRE de la marketplace chez la compagnie qui livre, créé
+      # dans toole-app avant ce déploiement.
+      - key: LIVRAISON_TELEPHONE
+        sync: false
+      - key: LIVRAISON_MOT_DE_PASSE
+        sync: false
+
+  - type: web
+    name: toole-marche
+    runtime: static
+    rootDir: marketplace/web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - marketplace/web/**
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    envVars:
+      - key: VITE_API_URL
+        value: https://toole-marche-api.onrender.com
+      # Base des liens de suivi partagés par WhatsApp.
+      - key: VITE_URL_PUBLIQUE
+        value: https://toole-marche.onrender.com
+
 databases:
   - name: toole-db
     region: frankfurt
@@ -222,4 +298,12 @@ databases:
     databaseName: toole
     # Connexions extérieures fermées : la base ne sert que l'API. Pour un
     # pg_dump depuis le PC, ajouter son IP le temps de l'opération.
+    ipAllowList: []
+
+  - name: toole-marche-db
+    region: frankfurt
+    postgresMajorVersion: "17"
+    plan: 0.1c-256mb
+    databaseName: marketplace
+    # Fermée comme toole-db ; ouvrir son IP le temps d'un import de catalogue.
     ipAllowList: []

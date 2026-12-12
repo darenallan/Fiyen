@@ -19,6 +19,7 @@ import (
 
 	"toole-marketplace/internal/api"
 	"toole-marketplace/internal/db"
+	"toole-marketplace/internal/images"
 	"toole-marketplace/internal/livraison"
 	"toole-marketplace/internal/securite"
 )
@@ -59,7 +60,15 @@ func main() {
 
 	var rdb *redis.Client
 	if addr := env("REDIS_ADDR", ""); addr != "" {
-		rdb = redis.NewClient(&redis.Options{Addr: addr, Password: env("REDIS_PASSWORD", "")})
+		// Render ne donne, pour sa base Key Value, qu'une URL redis://… ; en
+		// local c'est un simple hôte:port.
+		opts := &redis.Options{Addr: addr, Password: env("REDIS_PASSWORD", "")}
+		if strings.HasPrefix(addr, "redis://") || strings.HasPrefix(addr, "rediss://") {
+			if opts, err = redis.ParseURL(addr); err != nil {
+				log.Fatalf("REDIS_ADDR illisible : %v", err)
+			}
+		}
+		rdb = redis.NewClient(opts)
 	} else {
 		log.Print("REDIS_ADDR vide : limitation de débit désactivée")
 	}
@@ -82,13 +91,16 @@ func main() {
 		Redis:          rdb,
 		Coffre:         coffre,
 		Livraison:      pont,
-		Uploads:        env("UPLOADS_DIR", "./uploads"),
 		DureeSession:   time.Duration(heures) * time.Hour,
 		ProxyConfiance: env("PROXY_DE_CONFIANCE", "") == "1",
 		CORSOrigines:   requis("CORS_ORIGINS"),
 	}
-	if err := os.MkdirAll(s.Uploads, 0o755); err != nil {
-		log.Fatal(err)
+	// Reprise unique des photos d'avant la migration 0002, si l'ancien dossier
+	// est encore là (poste de développement). Sans dossier, rien à faire.
+	if n, err := images.ImporterDossier(ctx, pool, env("UPLOADS_DIR", "./uploads")); err != nil {
+		log.Fatalf("reprise des images : %v", err)
+	} else if n > 0 {
+		log.Printf("%d images reprises du dossier uploads en base", n)
 	}
 
 	go s.Boucle(ctx)

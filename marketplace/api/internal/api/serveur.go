@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"toole-marketplace/internal/images"
 	"toole-marketplace/internal/livraison"
 	"toole-marketplace/internal/securite"
 )
@@ -23,7 +24,6 @@ type Serveur struct {
 	Redis          *redis.Client
 	Coffre         *securite.Coffre
 	Livraison      livraison.Livraison
-	Uploads        string
 	DureeSession   time.Duration
 	ProxyConfiance bool
 	CORSOrigines   string
@@ -51,6 +51,11 @@ func (s *Serveur) Application() *fiber.App {
 		AllowMethods: "GET, POST, PUT, DELETE",
 	}))
 
+	// Sonde de VIE pour l'hébergeur : ne dépend de rien. Branchée sur
+	// /health, une panne de Postgres ferait redémarrer l'API en boucle.
+	app.Get("/health/live", func(c *fiber.Ctx) error {
+		return c.JSON(fiber.Map{"statut": "ok"})
+	})
 	app.Get("/health", func(c *fiber.Ctx) error {
 		ctx, annuler := context.WithTimeout(c.Context(), 2*time.Second)
 		defer annuler()
@@ -61,12 +66,19 @@ func (s *Serveur) Application() *fiber.App {
 	})
 
 	// Images : noms aléatoires, contenu ré-encodé, donc cache immuable.
-	app.Static("/uploads", s.Uploads, fiber.Static{
-		MaxAge: 31536000,
-		ModifyResponse: func(c *fiber.Ctx) error {
-			c.Set("Cache-Control", "public, max-age=31536000, immutable")
-			return nil
-		},
+	// Lues en base (voir internal/images) : le disque de l'hébergeur s'efface.
+	app.Get("/uploads/:fichier", func(c *fiber.Ctx) error {
+		b, err := images.Lire(c.Context(), s.DB, c.Params("fichier"))
+		if errors.Is(err, images.ErrIntrouvable) {
+			return fiber.NewError(fiber.StatusNotFound, "image introuvable")
+		}
+		if err != nil {
+			return err
+		}
+		c.Set("Content-Type", "image/jpeg")
+		c.Set("Cache-Control", "public, max-age=31536000, immutable")
+		c.Set("X-Content-Type-Options", "nosniff")
+		return c.Send(b)
 	})
 
 	pub := app.Group("/api")
