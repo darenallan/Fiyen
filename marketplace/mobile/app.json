@@ -61,6 +61,11 @@
         }
       ]
     ],
-    "owner": "daren_allan"
+    "owner": "daren_allan",
+    "extra": {
+      "eas": {
+        "projectId": "5110ea45-1270-4848-81a6-6315dcac99dc"
+      }
+    }
   }
 }

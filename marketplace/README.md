@@ -67,10 +67,8 @@ En développement, poser `EXPO_PUBLIC_API_URL=http://<IP du poste>:8091` dans
 | `preview` | IP du poste sur le wifi, en http | essayer sur son téléphone |
 | `production` | `https://toole-marche-api.onrender.com`, https seul | les acheteurs |
 
-**Avant la première build** (une fois, par Daren, sur le compte EAS
-`daren_allan`) : `npx eas-cli init` dans `mobile/`. Il crée le projet EAS et
-écrit son identifiant dans `app.json` ; `app.config.js` en déduit l'adresse des
-mises à jour. Puis :
+Projet EAS : `@daren_allan/toole-marche` (créé le 12/12/2026, identifiant dans
+`app.json`) ; `app.config.js` en déduit l'adresse des mises à jour. Puis :
 
 ```bash
 npx eas-cli build -p android --profile production   # APK
