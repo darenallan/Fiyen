@@ -86,10 +86,6 @@ jour publiée sans elles pointerait vers une autre API. Un changement natif
 du paquet Android par Metro, et tout le parcours (boutique → panier → devis du
 serveur → commande → suivi) dans la version web d'Expo à 390 px.
 
-> L'ancien APK Capacitor (`web/android/`, `web/capacitor.config.ts`,
-> dépendances `@capacitor/*`) est **remplacé** par cette app et reste à
-> supprimer du dépôt.
-
 ## Garanties
 
 - **Les prix et les totaux sont recalculés côté serveur** (`commandes.Calculer`).

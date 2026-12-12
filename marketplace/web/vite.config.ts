@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react'
 // le proxy : même origine, pas de CORS à régler pour le site.
 export default defineConfig({
   plugins: [react()],
-  // Chemins relatifs : l'APK sert les fichiers depuis sa propre racine.
+  // Chemins relatifs : la démo autonome (livraison-demo) s'ouvre depuis le disque.
   base: './',
   server: {
     port: 5178,
