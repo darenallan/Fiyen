@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Toolé Marché</string>
-    <string name="title_activity_main">Toolé Marché</string>
-    <string name="package_name">bf.toole.marche</string>
-    <string name="custom_url_scheme">bf.toole.marche</string>
-</resources>

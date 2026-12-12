@@ -2,10 +2,6 @@ api/.env
 api/uploads/
 web/node_modules/
 web/dist/
-web/android/app/build/
-web/android/.gradle/
 web/.env.local
 web/.env.*.local
-web/android/local.properties
-apk-build.log
 web/dist-demo/

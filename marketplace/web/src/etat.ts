@@ -128,8 +128,8 @@ export const coordonnees = {
 };
 
 // ---------- Navigation ----------
-// Routage par le fragment (#/…) : fonctionne tel quel dans l'APK, qui sert
-// des fichiers locaux, et sur n'importe quel hébergeur statique.
+// Routage par le fragment (#/…) : fonctionne sur n'importe quel hébergeur
+// statique, et dans la démo autonome ouverte depuis le disque.
 
 export function useRoute(): string[] {
   const [h, setH] = useState(location.hash);

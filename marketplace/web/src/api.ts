@@ -1,8 +1,8 @@
 // Accès à l'API marketplace.
 //
-// VITE_API_URL vide : même origine (proxy Vite en développement, ou API qui
-// sert le site). Renseignée : l'APK, qui n'a pas d'origine commune avec
-// l'API — par exemple http://192.168.1.20:8091 le jour d'une démo sur Wi-Fi.
+// VITE_API_URL vide : même origine (proxy Vite en développement). Renseignée :
+// site et API sur deux adresses, comme sur Render (toole-marche →
+// toole-marche-api). L'app mobile est à part, dans marketplace/mobile.
 export const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 export function urlImage(chemin?: string | null): string | undefined {
@@ -124,9 +124,10 @@ export function fcfa(n: number): string {
   return n.toLocaleString('fr-FR').replace(/\s/g, ' ') + ' FCFA';
 }
 
-/* Adresse publique du site, pour les liens partagés. Dans l'APK, l'origine
-   vaut http://localhost : un lien bâti dessus ne mènerait nulle part chez la
-   personne qui le reçoit. VITE_URL_PUBLIQUE la fixe au build. */
+/* Adresse publique du site, pour les liens partagés. VITE_URL_PUBLIQUE la
+   fixe au build ; sans elle, l'adresse de la page (une démo ouverte depuis
+   le disque donnerait un lien file:// qui ne mène nulle part chez celui qui
+   le reçoit). */
 const URL_PUBLIQUE = (import.meta.env.VITE_URL_PUBLIQUE ?? '').replace(/\/$/, '');
 export function lienPublic(route: string): string {
   const base = URL_PUBLIQUE || `${location.origin}${location.pathname.replace(/\/$/, '')}`;
